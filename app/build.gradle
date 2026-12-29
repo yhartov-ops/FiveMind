@@ -1,0 +1,29 @@
+plugins { id "com.android.application" }
+
+// מספר הגרסה עולה לבד בכל בנייה (דקות מאז 1970), כך שכל APK חדש מותקן מעל הקודם
+def code = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+
+android {
+    namespace "com.fivemind.app"
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.fivemind.app"
+        minSdk 26
+        targetSdk 34
+        versionCode code
+        versionName "1.0"
+    }
+    signingConfigs {
+        release {
+            if (System.getenv("KEYSTORE_FILE")) {
+                storeFile file(System.getenv("KEYSTORE_FILE"))
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
