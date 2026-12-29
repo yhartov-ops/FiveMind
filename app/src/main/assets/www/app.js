@@ -1,23 +1,29 @@
 // מסכים, שמירה, לוח יומי, טיימר ורמזים
 const $ = (q, e = document) => e.querySelector(q), app = $('#app'), layer = $('#layer');
-const ORDER = ['c', 'b', 'i', 's'];
+const ORDER = ['s', 'k', 't', 'c', 'l', 'f', 'b', 'i'], sud = g => g === 's' || g === 'k';
 const DAYLV = [0, 1, 1, 2, 2, 3, 3], EPOCH = Date.UTC(2026, 11, 27);
 const MARK = {
   c: `<svg class="mk" viewBox="-17 -17 34 34"><rect x="-17" y="-17" width="34" height="34" rx="6" fill="#ecd05a"/>${crown(0, -1, .9, '#1b1738')}</svg>`,
   b: '<svg class="mk" viewBox="0 0 34 34"><rect width="34" height="34" rx="6" fill="#110e26"/><path d="M0 24H18V0" fill="none" stroke="#ff5470" stroke-width="7" opacity=".35"/><path d="M0 24H18V0" fill="none" stroke="#ff5470" stroke-width="3"/><path d="M11 31L25 17" stroke="#e8edff" stroke-width="4" stroke-linecap="round"/></svg>',
   i: `<svg class="mk" viewBox="-17 -17 34 34"><rect x="-17" y="-17" width="34" height="34" rx="6" fill="#d6f0fa"/>${stone(34, true)}</svg>`,
-  s: '<svg class="mk" viewBox="0 0 34 34"><rect width="34" height="34" rx="6" fill="#6a5cc4"/><text x="17" y="25" text-anchor="middle" font-size="22" font-weight="600" fill="#fff">9</text></svg>'
+  s: '<svg class="mk" viewBox="0 0 34 34"><rect width="34" height="34" rx="6" fill="#6a5cc4"/><text x="17" y="25" text-anchor="middle" font-size="22" font-weight="600" fill="#fff">9</text></svg>',
+  k: '<svg class="mk" viewBox="0 0 34 34"><rect width="34" height="34" rx="6" fill="#0d3346"/><rect x="4" y="4" width="26" height="26" fill="none" stroke="#9fd3e4" stroke-width="1.6" stroke-dasharray="3 2.4"/><text x="17" y="24" text-anchor="middle" font-size="16" font-weight="600" fill="#ffd479">45</text></svg>',
+  t: `<svg class="mk" viewBox="0 0 34 34"><rect width="34" height="34" rx="6" fill="#3b404a"/><g transform="translate(2.5 9.5) scale(.255)">${GAMES.t.car({ o: 0, l: 2 }, 0)}</g></svg>`,
+  l: '<svg class="mk" viewBox="0 0 34 34"><rect width="34" height="34" rx="6" fill="#0f2f33"/><path d="M8 8h18v9h-9v9H8z" fill="none" stroke="#ffc95c" stroke-width="3.4" stroke-linejoin="round"/></svg>',
+  f: '<svg class="mk" viewBox="0 0 34 34"><rect width="34" height="34" rx="6" fill="#15161f"/><path d="M9 9v16h9" fill="none" stroke="#ff5470" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 9h7v16" fill="none" stroke="#4f9dff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 const IC = Object.fromEntries(Object.entries({
   back: '<path d="M9 5l7 7-7 7"/>', undo: '<path d="M8 5L4 9l4 4M4 9h9a6 6 0 010 12H9"/>', reset: '<path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/>', hint: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 117 0"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 113.4 2.3c-.6.3-.9.7-.9 1.4M12 16.6v.1"/>', gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', stat: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
-  ok: '<path d="M5 13l5 5L20 7"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', fill: '<path d="M5 5h.1M12 5h.1M19 5h.1M5 12h.1M12 12h.1M19 12h.1M5 19h.1M12 19h.1M19 19h.1" stroke-width="3.4"/>', fwd: '<path d="M15 5l-7 7 7 7"/>'
+  ok: '<path d="M5 13l5 5L20 7"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', fill: '<path d="M5 5h.1M12 5h.1M19 5h.1M5 12h.1M12 12h.1M19 12h.1M5 19h.1M12 19h.1M19 19h.1" stroke-width="3.4"/>', pal: '<path d="M12 3a9 9 0 100 18c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a3 3 0 003-3c0-5.5-4-10-9-10z"/><path d="M7.5 12h.1M9.5 7.8h.1M14.5 7.8h.1" stroke-width="3"/>', fwd: '<path d="M15 5l-7 7 7 7"/>'
 }).map(([k, v]) => [k, `<svg class="ic" viewBox="0 0 24 24">${v}</svg>`]));
 
 /* ---- שמירה ---- */
-const S = { set: { snd: 1, vib: 1, auto: 1, strict: 0, clock: 1 }, done: {}, cur: {}, skill: { s: 1, c: 0, b: 0, i: 0 }, seen: {} };
+const S = { set: { snd: 1, vib: 1, auto: 1, strict: 0, clock: 1, all: 0, th: 'night', sth: 'night', tab: 0, bk: '' }, done: {}, cur: {}, skill: { s: 1, k: 1, t: 1, c: 0, l: 0, f: 1, b: 0, i: 0 }, seen: {} };
 try { const o = JSON.parse(localStorage.getItem('fivemind') || '{}'); for (const k in S) Object.assign(S[k], o[k]); } catch (e) { }
 const save = () => { try { localStorage.setItem('fivemind', JSON.stringify(S)); } catch (e) { } };
+
+function theme() { const t = APPTH[S.set.th] ? S.set.th : 'night'; document.documentElement.dataset.th = t; try { if (window.Android && Android.bar) Android.bar(APPTH[t][1], t === 'light'); } catch (e) { } }
 
 /* ---- צליל ורטט ---- */
 let AC;
@@ -57,18 +63,19 @@ const head = (t, extra = '') => `<div class="top"><button class="ib" data-back a
 /* ---- בית ---- */
 function boardsHtml(date) {
   return `<div class="boards">${ORDER.map(g => { const p = daily(g, date), z = puz(p), r = S.done[p.key], c = S.cur[p.key], G = GAMES[g];
-    return `<button class="bd ${r ? 'done' : ''}" data-d="${g}"><div class="pic">${G.draw(z, c ? c.s : G.fresh(z), { mini: 1, auto: 1 })}${r ? `<div class="ok">${IC.ok}</div>` : ''}</div><b>${G.name}</b><span>${r ? 'נפתר ב-' + mmss(r.t) : c ? 'באמצע, ' + mmss(c.t) : G.levels[p.lv]}</span></button>`; }).join('')}</div>`;
+    return `<button class="bd ${r ? 'done' : ''}" data-d="${g}"><div class="pic">${G.draw(z, c ? c.s : G.fresh(z), { mini: 1, auto: 1, th: S.set.sth })}${r ? `<div class="ok">${IC.ok}</div>` : ''}</div><b>${G.name}</b><span>${r ? 'נפתר ב-' + mmss(r.t) : c ? 'באמצע, ' + mmss(c.t) : G.levels[p.lv]}</span></button>`; }).join('')}</div>`;
 }
-const ring = (n, now) => { const L = 2 * Math.PI * 13; return `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="${n === 4 ? '#ffc95c' : 'none'}" stroke="${now ? '#8f83cf' : '#433b78'}" stroke-width="4"/>${n && n < 4 ? `<circle cx="17" cy="17" r="13" fill="none" stroke="#ffc95c" stroke-width="4" stroke-dasharray="${L * n / 4} ${L}" transform="rotate(-90 17 17)" stroke-linecap="round"/>` : ''}${n === 4 ? '<path d="M11 17l4 4 8-8" fill="none" stroke="#2b1e00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`; };
+const ring = (n, now) => { const L = 2 * Math.PI * 13, N = ORDER.length, st = c => `style="fill:none;stroke:var(${c})"`; return `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" stroke-width="4" ${n === N ? 'style="fill:var(--gold);stroke:var(--gold)"' : st(now ? '--soft' : '--line')}/>${n && n < N ? `<circle cx="17" cy="17" r="13" ${st('--gold')} stroke-width="4" stroke-dasharray="${L * n / N} ${L}" transform="rotate(-90 17 17)" stroke-linecap="round"/>` : ''}${n === N ? '<path d="M11 17l4 4 8-8" fill="none" stroke="#2b1e00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' : ''}</svg>`; };
 function home() {
   const t = today(), wd = ((dnum(t) % 7) + 7) % 7, st = streak(), sun = shift(t, -wd);
-  app.innerHTML = `<div class="page home"><div class="top"><h1 style="flex:1">הלוחות של היום</h1><button class="ib" id="st" aria-label="נתונים">${IC.stat}</button><button class="ib" id="se" aria-label="הגדרות">${IC.gear}</button></div>
-  <p class="date">${dlong(t)}</p>${boardsHtml(t)}
+  app.innerHTML = `<div class="page home"><div class="top"><h1 style="flex:1">חמש דקות</h1><button class="ib" id="st" aria-label="נתונים">${IC.stat}</button><button class="ib" id="se" aria-label="הגדרות">${IC.gear}</button></div>
+  <div class="tabs" role="tablist"><button role="tab" data-t="0" aria-selected="${!S.set.tab}">הלוחות של היום</button><button role="tab" data-t="1" aria-selected="${!!S.set.tab}">משחק חופשי</button></div>
+  ${S.set.tab ? ORDER.map(g => `<button class="row" data-g="${g}">${MARK[g]}<div class="g"><b>${GAMES[g].name}</b><small>מתאים לך עכשיו: ${GAMES[g].levels[rec(g)]}</small></div>${IC.fwd}</button>`).join('') : `<div class="wnote"><span>${dlong(t)}</span>${st ? `<em>${st === 1 ? 'יום אחד ברצף' : st + ' ימים ברצף'}</em>` : ''}</div>
   <button class="week" id="wk" aria-label="לוח שנה">${[...'אבגדהוש'].map((c, i) => `<div class="${i === wd ? 'now' : ''}">${ring(dayDone(shift(sun, i)), i === wd)}${c}</div>`).join('')}</button>
-  <div class="wnote"><span>קל בראשון, הכי קשה בשבת</span>${st ? `<em>${st === 1 ? 'יום אחד ברצף' : st + ' ימים ברצף'}</em>` : ''}</div>
-  <h2>משחק חופשי</h2>${ORDER.map(g => `<button class="row" data-g="${g}">${MARK[g]}<div class="g"><b>${GAMES[g].name}</b><small>מתאים לך עכשיו: ${GAMES[g].levels[rec(g)]}</small></div>${IC.fwd}</button>`).join('')}</div>`;
+  ${boardsHtml(t)}<p class="wnote" style="margin-top:22px">הלוחות קלים בראשון והכי קשים בשבת. הקשה על ימי השבוע פותחת לוחות קודמים.</p>`}</div>`;
+  on('[data-t]', e => { S.set.tab = +e.dataset.t; save(); home(); });
   on('[data-d]', e => go(play, daily(e.dataset.d, t))); on('[data-g]', e => go(game, e.dataset.g));
-  $('#st').onclick = () => go(stats); $('#se').onclick = () => go(settings); $('#wk').onclick = () => go(cal, t);
+  $('#st').onclick = () => go(stats); $('#se').onclick = () => go(settings); if ($('#wk')) $('#wk').onclick = () => go(cal, t);
 }
 function game(g) {
   const G = GAMES[g], r = rec(g);
@@ -95,11 +102,27 @@ function stats() {
   ${ORDER.map(g => { const G = GAMES[g], b = G.levels.map((_, l) => Math.min(...D.filter(([k, r]) => !r.h && (k.startsWith(`f-${g}-${l}-`) || k[0] === 'd' && k.endsWith('-' + g) && r.l === l)).map(x => x[1].t))); return b.some(isFinite) ? `<h2>${G.name}: הזמן הכי טוב</h2><table class="stat">${b.map((t, l) => isFinite(t) ? `<tr><td>${G.levels[l]}</td><td>${mmss(t)}</td></tr>` : '').join('')}</table>` : ''; }).join('')}</div>`;
   on('[data-back]', back);
 }
+const thTile = (k, t) => `<button class="tile" data-k="${k}"><svg viewBox="0 0 60 60"><rect width="60" height="60" rx="8" fill="${t[1]}"/><rect x="8" y="10" width="44" height="26" rx="4" fill="${t[2]}"/><rect x="8" y="42" width="44" height="9" rx="4" fill="${t[3]}"/></svg>${t[0]}</button>`;
+const sudTile = (k, T) => `<button class="tile" data-k="${k}"><svg viewBox="0 0 60 60"><rect width="60" height="60" rx="8" fill="${T.bg}"/><path fill="${T.rc}" d="M0 20h60v20H0zM20 0h20v60H20z"/><rect x="20" y="20" width="20" height="20" fill="${T.sel}"/><path d="M20 0V60M40 0V60M0 20H60M0 40H60" stroke="${T.box}" stroke-width="1.5"/><g font-size="15" font-weight="600" text-anchor="middle"><text x="10" y="15.5" fill="${T.giv}">4</text><text x="30" y="35.5" fill="${T.usr}">7</text><text x="50" y="55.5" fill="${T.giv}">1</text></g></svg>${T.name}</button>`;
+const tiles = (id, list, cur) => `<div class="tiles" id="${id}">${list}</div>`;
+function wire(id, key, cb, root = app) { const m = () => root.querySelectorAll(`#${id} .tile`).forEach(e => e.classList.toggle('cur', e.dataset.k === S.set[key])); m(); on(`#${id} .tile`, e => { S.set[key] = e.dataset.k; save(); m(); fx.tap(); cb(); }, root); }
+const sudTiles = () => tiles('sth', Object.entries(SUDTH).map(([k, T]) => sudTile(k, T)).join(''));
 function settings() {
-  const rows = [['snd', 'צלילים', ''], ['vib', 'רטט', ''], ['clock', 'הצגת שעון', 'הזמן נמדד גם כשהשעון מוסתר'], ['auto', 'כתרים: נקודות אוטומטיות', 'סימון התאים שכתר חוסם'], ['strict', 'סודוקו: סימון מיידי של טעות', 'כשכבוי, מסומנות רק ספרות כפולות']];
-  app.innerHTML = `<div class="page">${head('הגדרות')}${rows.map(([k, a, b]) => `<button class="row ${S.set[k] ? 'on' : ''}" data-k="${k}" role="switch" aria-checked="${!!S.set[k]}"><div class="g"><b>${a}</b>${b ? `<small>${b}</small>` : ''}</div><span class="sw"></span></button>`).join('')}<p class="wnote" style="margin-top:20px">גרסה ${window.Android && Android.version ? Android.version() : 'לבדיקה'}</p></div>`;
-  on('[data-back]', back); on('[data-k]', e => { const k = e.dataset.k; S.set[k] ^= 1; save(); e.classList.toggle('on', !!S.set[k]); e.setAttribute('aria-checked', !!S.set[k]); fx.tap(); });
+  const rows = [['snd', 'צלילים', ''], ['vib', 'רטט', ''], ['clock', 'הצגת שעון', 'הזמן נמדד גם כשהשעון מוסתר'], ['all', 'סודוקו: הארת כל המופעים', 'מאיר שורה וטור של כל התאים עם אותה ספרה'], ['strict', 'סודוקו: סימון מיידי של טעות', 'כשכבוי, מסומנות רק ספרות כפולות'], ['auto', 'כתרים: נקודות אוטומטיות', 'סימון התאים שכתר חוסם']];
+  app.innerHTML = `<div class="page">${head('הגדרות')}<h2 style="margin-top:14px">צבעי האפליקציה</h2>${tiles('ath', Object.entries(APPTH).map(([k, t]) => thTile(k, t)).join(''))}<h2>צבעי לוח הסודוקו</h2>${sudTiles()}<h2>משחק</h2>${rows.map(([k, a, b]) => `<button class="row ${S.set[k] ? 'on' : ''}" data-sw="${k}" role="switch" aria-checked="${!!S.set[k]}"><div class="g"><b>${a}</b>${b ? `<small>${b}</small>` : ''}</div><span class="sw"></span></button>`).join('')}
+  <h2>גיבוי</h2><p class="wnote" style="display:block">שומר לקובץ את כל הלוחות שנפתרו, הזמנים, המשחקים שבאמצע וההגדרות.${S.set.bk ? ` גיבוי אחרון: ${dlong(S.set.bk, { day: 'numeric', month: 'long' })}.` : ''}</p><div class="two2"><button class="cta" id="bk">גיבוי לקובץ</button><button class="cta two" id="rt">שחזור מקובץ</button></div>
+  <p class="wnote" style="margin-top:24px">גרסה ${window.Android && Android.version ? Android.version() : 'לבדיקה'}</p></div>`;
+  on('[data-back]', back); wire('ath', 'th', theme); wire('sth', 'sth', () => { });
+  on('[data-sw]', e => { const k = e.dataset.sw; S.set[k] ^= 1; save(); e.classList.toggle('on', !!S.set[k]); e.setAttribute('aria-checked', !!S.set[k]); fx.tap(); });
+  $('#bk').onclick = () => { if (window.Android) Android.saveFile(`FiveMind-${today()}.json`, JSON.stringify({ app: 'fivemind', v: 1, date: today(), data: S })); }; $('#rt').onclick = () => { if (window.Android) Android.openFile(); };
 }
+function msg(t, p) { const e = sheet(`<h3>${t}</h3><p>${p}</p><button class="cta">הבנתי</button>`, true); $('.cta', e).onclick = back; }
+window.onSaved = ok => { if (ok) { S.set.bk = today(); save(); if (stack[stack.length - 1][0] === settings) settings(); msg('הגיבוי נשמר', 'כדאי לשמור עותק גם ב-Drive או במחשב, כדי שיהיה זמין בטלפון חדש.'); } else msg('הגיבוי לא נשמר', 'לא הייתה אפשרות לכתוב לקובץ. נסה לבחור תיקייה אחרת.'); };
+// שחזור ממזג: שום לוח שכבר נפתר בטלפון לא נמחק
+window.onRestore = txt => { let d; try { d = JSON.parse(txt); } catch (e) { } if (!d || d.app !== 'fivemind' || !d.data || typeof d.data.done !== 'object') return msg('אי אפשר לשחזר מהקובץ הזה', 'זה לא קובץ גיבוי של חמש דקות. שם הקובץ מתחיל ב-FiveMind ומסתיים ב-json.');
+  const o = d.data; let n = 0; for (const k in o.done) { const r = o.done[k]; if (!/^[df]-/.test(k) || !r || typeof r.t !== 'number') continue; if (!S.done[k]) n++; if (!S.done[k] || r.t < S.done[k].t) S.done[k] = r; delete S.cur[k]; }
+  for (const k in o.cur || {}) if (!S.done[k] && !S.cur[k]) S.cur[k] = o.cur[k]; for (const g of ORDER) if (o.skill && o.skill[g] > S.skill[g]) S.skill[g] = o.skill[g]; Object.assign(S.seen, o.seen); Object.assign(S.set, o.set); save(); theme(); if (stack[stack.length - 1][0] === settings) settings();
+  msg('השחזור הושלם', `${n === 0 ? 'לא היו בקובץ לוחות חדשים' : n === 1 ? 'נוסף לוח אחד שנפתר' : `נוספו ${n} לוחות שנפתרו`}. מה שכבר היה בטלפון נשאר.`); };
 function rules(g, cb) { const e = sheet(`<h3>${GAMES[g].name}</h3><ul>${GAMES[g].rules.map(r => `<li>${r}</li>`).join('')}</ul><button class="cta">הבנתי</button>`, true, cb); $('.cta', e).onclick = back; }
 
 /* ---- משחק ---- */
@@ -108,8 +131,8 @@ function keep() { if (!P || P.won) return; if (P.touched) S.cur[P.p.key] = { s: 
 function play(p) {
   const G = GAMES[p.g], z = puz(p), c = S.cur[p.key];
   P = { p, G, z, s: c ? JSON.parse(JSON.stringify(c.s)) : G.fresh(z), t: c ? c.t : 0, h: c ? c.h : 0, touched: !!c, hist: [], sel: null, note: 0, hint: null };
-  const sd = p.g === 's';
-  app.innerHTML = `<div class="play"><div class="top"><button class="ib" data-back aria-label="חזרה">${IC.back}</button><div class="t"><b>${G.name}</b><small>${p.date ? (p.date === today() ? 'הלוח היומי' : dlong(p.date, { day: 'numeric', month: 'long' })) : 'לוח ' + (p.i + 1)}, ${G.levels[p.lv]}</small></div><div class="clock"></div><button class="ib" id="hp" aria-label="איך משחקים">${IC.help}</button></div>
+  const sd = sud(p.g);
+  app.innerHTML = `<div class="play"><div class="top"><button class="ib" data-back aria-label="חזרה">${IC.back}</button><div class="t"><b>${G.name}</b><small>${p.date ? (p.date === today() ? 'הלוח היומי' : dlong(p.date, { day: 'numeric', month: 'long' })) : 'לוח ' + (p.i + 1)}, ${G.levels[p.lv]}</small></div><div class="clock"></div>${sd ? `<button class="ib" id="pl" aria-label="צבעי הלוח">${IC.pal}</button>` : ''}<button class="ib" id="hp" aria-label="איך משחקים">${IC.help}</button></div>
   <div class="stage"><div class="board"></div></div><div class="under"></div>
   ${sd ? `<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-n="${d}"></button>`).join('')}</div>` : ''}
   <div class="tools"><button id="un">${IC.undo}ביטול</button><button id="rs">${IC.reset}מחדש</button>${sd ? `<button id="nt">${IC.note}הערות</button><button id="fl">${IC.fill}מילוי</button>` : ''}<button id="hn">${IC.hint}רמז</button></div></div>`;
@@ -118,8 +141,8 @@ function play(p) {
   on('[data-back]', back); $('#hp').onclick = () => rules(p.g);
   $('#un').onclick = undo; $('#hn').onclick = hint;
   $('#rs').onclick = () => { if (!P.hist.length && !P.touched || P.won) return; snap(); P.s = G.fresh(z); P.sel = null; changed(); fx.tap(); };
-  if (sd) { on('[data-n]', e => digit(+e.dataset.n)); $('#nt').onclick = () => { P.note ^= 1; fx.tap(); paint(); }; $('#fl').onclick = () => { if (P.won) return; snap(); const c = Sudoku.cands(P.s.g); P.s.n = c.map((m, i) => m & ~P.s.x[i]); changed(); fx.tap(); }; }
-  input(bd); paint();
+  if (sd) { on('[data-n]', e => digit(+e.dataset.n)); $('#nt').onclick = () => { P.note ^= 1; fx.tap(); paint(); }; $('#fl').onclick = () => { if (P.won) return; snap(); G.fill(z, P.s); changed(); fx.tap(); }; $('#pl').onclick = () => { const e = sheet(`<h3>צבעי הלוח</h3>${sudTiles()}`); wire('sth', 'sth', () => paint(), e); }; }
+  if (G.bind) G.bind(bd); else input(bd); paint();
   P.iv = setInterval(() => { if (!P || P.won || document.hidden || layer.className === 'dim') return; P.t++; clock(); if (P.t % 5 === 0) keep(); }, 1000); clock();
   if (!S.seen[p.g]) { S.seen[p.g] = 1; save(); rules(p.g); }
 }
@@ -127,9 +150,10 @@ const clock = () => { const e = $('.clock'); if (e) e.textContent = S.set.clock 
 const snap = () => { P.hist.push(JSON.stringify(P.s)); if (P.hist.length > 300) P.hist.shift(); P.touched = true; };
 function undo() { if (P.won || !P.hist.length) return; const a = P.s.a; P.s = JSON.parse(P.hist.pop()); fx.tap(); if (layer.innerHTML) close(); paint(); keep(); }
 function paint(x = {}) {
-  const b = $('.board'); if (!P || !b) return; const o = { hint: P.hint, sel: P.sel, auto: S.set.auto, strict: S.set.strict, ...x };
+  const b = $('.board'); if (!P || !b) return; const o = { hint: P.hint, sel: P.sel, auto: S.set.auto, strict: S.set.strict, all: S.set.all, th: S.set.sth, ...x };
   b.innerHTML = P.G.draw(P.z, P.s, o); const u = $('.under'), s = P.s, z = P.z;
-  if (P.p.g === 's') { u.textContent = P.note ? 'מצב הערות פעיל' : ''; $('#nt').classList.toggle('act', !!P.note); $('.pad').classList.toggle('nt', !!P.note); document.querySelectorAll('.pad button').forEach((e, i) => { const l = 9 - s.g.filter(d => d === i + 1).length; e.innerHTML = `${i + 1}<small>${l > 0 ? l : '&nbsp;'}</small>`; e.classList.toggle('z', l <= 0); }); }
+  if (P.G.under) u.textContent = P.G.under(z, s);
+  if (sud(P.p.g)) { u.textContent = P.note ? 'מצב הערות פעיל' : ''; $('#nt').classList.toggle('act', !!P.note); $('.pad').classList.toggle('nt', !!P.note); document.querySelectorAll('.pad button').forEach((e, i) => { const l = 9 - s.g.filter(d => d === i + 1).length; e.innerHTML = `${i + 1}<small>${l > 0 ? l : '&nbsp;'}</small>`; e.classList.toggle('z', l <= 0); }); }
   if (P.p.g === 'c') u.textContent = `${s.m.filter(v => v === 2).length} מתוך ${z.n} כתרים`;
   if (P.p.g === 'b') bulbs();
   if (P.p.g === 'i') u.textContent = `${s.k === 1 ? 'מהלך אחד' : s.k + ' מהלכים'}, אפשר ב-${z.par}`;
@@ -139,13 +163,13 @@ function changed(x) { if (layer.innerHTML) close(); const w = P.G.solved(P.z, P.
 function digit(d) {
   const s = P.s, i = P.sel; if (P.won || i == null || P.z.p[i]) return; if (P.note) { if (s.g[i]) return; snap(); s.n[i] ^= 1 << d; fx.tap(); return changed(); }
   snap(); if (s.g[i] === d) { s.g[i] = 0; fx.tap(); return changed(); }
-  GAMES.s.put(s, i, d); const bad = Sudoku.PEERS[i].some(j => s.g[j] === d) || S.set.strict && P.z.sol[i] !== d; bad ? fx.no() : fx.put(); changed({ pop: i });
+  P.G.put(s, i, d, P.z); const bad = P.G.clash(P.z, s, i, d) || S.set.strict && P.z.sol[i] !== d; bad ? fx.no() : fx.put(); changed({ pop: i });
 }
 function input(b) {
   const N = P.z.n || 9, cell = e => { const r = b.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N); return x < 0 || y < 0 || x >= N || y >= N ? -1 : y * N + x; };
   let d0 = -1, sx = 0, sy = 0, drag = 0, paintTo = 1, last = -1; const g = P.p.g;
   b.onpointerdown = e => { if (P.won) return; d0 = last = cell(e); sx = e.clientX; sy = e.clientY; drag = 0; try { b.setPointerCapture(e.pointerId); } catch (x) { }
-    if (g === 's' && d0 >= 0) { P.sel = P.sel === d0 ? null : d0; if (layer.innerHTML) close(); paint(); }
+    if (sud(g) && d0 >= 0) { P.sel = P.sel === d0 ? null : d0; if (layer.innerHTML) close(); paint(); }
     if (g === 'i') { const k = P.s.p.indexOf(d0); if (k >= 0 && P.sel !== k) { P.sel = k; if (!P.hint) paint(); } } };
   b.onpointermove = e => { if (P.won || d0 < 0) return;
     if (g === 'i') { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 18 || drag) return; drag = 1; if (P.sel == null) P.sel = 0; move(P.sel, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)); }
@@ -162,7 +186,7 @@ function glide(k) { const [x, y] = GAMES.i.at(P.z, P.s.p[k]), e = $(`[data-s="${
 function hint() {
   if (P.won) return; if (P.p.g === 'i') paint();
   const h = P.G.hint(P.z, P.s); if (!h) return; P.h++; P.touched = true;
-  const e = sheet(`${h.name ? `<h3>${h.name}</h3>` : ''}<p>${h.text}</p><div class="two2"><button class="cta" id="do">${h.act}</button><button class="cta two" id="no">אמשיך לבד</button></div>`); P.hint = h; P.sel = P.p.g === 's' ? null : P.sel; paint(); keep(); fx.tap();
+  const e = sheet(`${h.name ? `<h3>${h.name}</h3>` : ''}<p>${h.text}</p><div class="two2"><button class="cta" id="do">${h.act}</button><button class="cta two" id="no">אמשיך לבד</button></div>`); P.hint = h; P.sel = sud(P.p.g) ? null : P.sel; paint(); keep(); fx.tap();
   $('#do', e).onclick = () => { snap(); if (P.p.g === 'i' && !h.dead) { close(); paint(); const k = h.mv[0]; h.do(P.s); $('.stone').getBoundingClientRect(); glide(k); return; } h.do(P.s); if (h.place) fx.put(); else fx.tap(); changed(); if (P && P.p.g === 'b' && !P.won) bulbs(); };
   $('#no', e).onclick = () => { close(); paint(); };
 }
@@ -174,9 +198,9 @@ function win(wait = 0) {
   save(); setTimeout(() => { if (P === me) { paint({ wave: 1 }); fx.win(); } }, wait);
   setTimeout(() => { if (P !== me) return; const n = p.date ? ORDER.find(g => !S.done[`d-${p.date}-${g}`]) : null, nx = p.date ? n && daily(n, p.date) : free(p.g, p.lv, nextFree(p.g, p.lv)), up = !p.date && rec(p.g) > p.lv;
     const st = p.date === today() ? streak() : 0;
-    const e = sheet(`<h3>${p.date && !n ? 'כל ארבעת הלוחות נפתרו' : 'נפתר'}</h3><div class="res"><div><b>${mmss(P.t)}</b>${old && old.t <= P.t ? 'שיא: ' + mmss(old.t) : 'זמן'}</div>${p.g === 'i' ? `<div><b>${s.k}</b>${s.k <= z.par ? 'מהלכים, המינימום' : 'מהלכים, אפשר ב-' + z.par}</div>` : ''}<div><b>${P.h}</b>רמזים</div>${st ? `<div><b>${st}</b>${st === 1 ? 'יום ברצף' : 'ימים ברצף'}</div>` : ''}</div>
+    const e = sheet(`<h3>${p.date && !n ? 'כל הלוחות של היום הזה נפתרו' : 'נפתר'}</h3><div class="res"><div><b>${mmss(P.t)}</b>${old && old.t <= P.t ? 'שיא: ' + mmss(old.t) : 'זמן'}</div>${p.g === 'i' || p.g === 't' ? `<div><b>${s.k}</b>${s.k <= z.par ? 'מהלכים, המינימום' : 'מהלכים, אפשר ב-' + z.par}</div>` : ''}<div><b>${P.h}</b>רמזים</div>${st ? `<div><b>${st}</b>${st === 1 ? 'יום ברצף' : 'ימים ברצף'}</div>` : ''}</div>
     ${nx ? `<button class="cta" id="nx">${p.date ? 'ללוח הבא: ' + GAMES[n].name : 'ללוח הבא'}</button>` : ''}${up ? `<button class="cta two" id="up">לעלות לרמה: ${G.levels[p.lv + 1]}</button>` : ''}<button class="cta two" id="hm">${p.date ? 'חזרה ללוחות' : 'חזרה לרמות'}</button>`, false, () => { stack.pop(); show(); });
     const rep = q => { stack.pop(); go(play, q); }; if (nx) $('#nx', e).onclick = () => rep(nx); if (up) $('#up', e).onclick = () => rep(free(p.g, p.lv + 1, nextFree(p.g, p.lv + 1))); $('#hm', e).onclick = back; }, wait + 950);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); else if (!P && stack.length && stack[stack.length - 1][0] === home) home(); });
-go(home);
+theme(); go(home);

@@ -3,35 +3,49 @@ const GAMES = {};
 const JEWEL = ['#ea5a78', '#f2954a', '#ecd05a', '#83cc68', '#38b7a4', '#4fa9e8', '#7d86f0', '#b374e0', '#e592c4', '#a7b0c6'];
 const svg = (w, body, extra = '') => `<svg viewBox="0 0 ${w} ${w}" ${extra}>${body}</svg>`;
 
-/* ---------- סודוקו ---------- */
+/* ---------- סודוקו (משמש גם את קילר, כשיש z.K) ---------- */
 GAMES.s = {
   name: 'סודוקו', levels: ['קל', 'בינוני', 'קשה', 'מומחה', 'אלוף'], par: [300, 480, 780, 1080, 1500],
-  rules: ['בכל שורה, טור וריבוע של 3×3 מופיעות הספרות 1 עד 9, כל אחת פעם אחת.', 'מקישים על תא ואז על ספרה. הקשה נוספת על אותה ספרה מוחקת.', '"הערות" רושם ספרות קטנות בתא. "מילוי" רושם את כל האפשרויות בכל התאים.', 'המספר הקטן מתחת לכל ספרה הוא כמה ממנה עוד חסרות.'],
-  load(v) { const p = [...v].map(Number); return { p, sol: Sudoku.solve(p, 1).sol }; },
+  rules: ['בכל שורה, טור וריבוע של 3×3 מופיעות הספרות 1 עד 9, כל אחת פעם אחת.', 'מקישים על תא ואז על ספרה. הקשה נוספת על אותה ספרה מוחקת.', '"הערות" רושם ספרות קטנות בתא. "מילוי" רושם את כל האפשרויות בכל התאים.', 'המספר הקטן מתחת לכל ספרה הוא כמה ממנה עוד חסרות.', 'סמל הפלטה למעלה מחליף את צבעי הלוח.'],
+  load(v) { const p = [...v].map(Number); let q; return { p, get sol() { return q || (q = Sudoku.solve(p, 1).sol); } }; },
   fresh: z => ({ g: z.p.slice(), n: Array(81).fill(0), x: Array(81).fill(0) }),
-  solved: (z, s) => s.g.every((d, i) => d === z.sol[i]),
+  solved: (z, s) => !s.g.includes(0) && s.g.every((d, i) => d === z.sol[i]),
+  clash: (z, s, i, d) => Sudoku.PEERS[i].some(j => s.g[j] === d) || !!z.K && z.K.cells[z.K.ids[i]].some(j => j !== i && s.g[j] === d),
   draw(z, s, o = {}) {
-    const C = 40, W = 360, h = o.hint, sel = o.sel, sd = sel != null ? s.g[sel] : 0; let b = `<rect width="${W}" height="${W}" rx="8" fill="#292350"/>`;
+    const T = SUDTH[o.th] || SUDTH.night, K = z.K, C = 40, W = 360, h = o.hint, sel = o.sel, sd = sel != null ? s.g[sel] : 0; let b = `<rect width="${W}" height="${W}" rx="8" fill="${T.bg}"/>`;
+    const rows = new Set(), cols = new Set(); if (sel != null) { rows.add(Sudoku.ROW(sel)); cols.add(Sudoku.COL(sel)); if (o.all && sd) s.g.forEach((d, i) => { if (d === sd) { rows.add(Sudoku.ROW(i)); cols.add(Sudoku.COL(i)); } }); }
     for (let i = 0; i < 81; i++) { const r = Sudoku.ROW(i), c = Sudoku.COL(i), x = c * C, y = r * C; let f = '';
-      if (sel != null) { if (i === sel) f = '#6a5cc4'; else if (sd && s.g[i] === sd) f = '#51469a'; else if (Sudoku.PEERS[sel].includes(i)) f = '#352d66'; }
-      if (h && h.hi.includes(i)) f = '#7a5f2c'; if (h && (h.place && h.place[0] === i)) f = '#c08a24'; if (h && h.bad === i) f = '#a33d3d';
+      if (sel != null && !h) { if (i === sel) f = T.sel; else if (sd && s.g[i] === sd) f = T.same; else if (rows.has(r) || cols.has(c)) f = T.rc; else if (Sudoku.BOX(i) === Sudoku.BOX(sel)) f = T.bx; }
+      if (h && h.hi.includes(i)) f = T.hi; if (h && h.place && h.place[0] === i) f = T.pl; if (h && h.bad === i) f = T.err;
       if (f) b += `<rect x="${x}" y="${y}" width="${C}" height="${C}" fill="${f}"/>`;
-      const d = s.g[i];
-      if (d) { const giv = z.p[i], bad = !giv && (o.strict ? d !== z.sol[i] : Sudoku.PEERS[i].some(j => s.g[j] === d));
-        b += `<text class="${o.wave != null ? 'wave' : i === o.pop ? 'pop' : ''}" ${o.wave != null ? `style="animation-delay:${(r + c) * 45}ms"` : ''} x="${x + 20}" y="${y + 29}" text-anchor="middle" font-size="26" font-weight="${giv ? 600 : 400}" fill="${bad ? '#ff7a66' : giv ? '#f4f0ff' : '#ffc95c'}">${d}</text>`; }
-      else for (const k of Sudoku.digs(s.n[i])) { const cut = h && h.elim && h.elim.some(e => e[0] === i && e[1] >> k & 1); b += `<text x="${x + 8 + (k - 1) % 3 * 12}" y="${y + 13 + ((k - 1) / 3 | 0) * 12}" text-anchor="middle" font-size="11" font-weight="${k === sd ? 700 : 400}" fill="${cut ? '#ff7a66' : k === sd ? '#ffc95c' : '#c5bce8'}">${k}</text>`; }
-      if (h && h.elim && h.elim.some(e => e[0] === i)) b += `<rect x="${x + 2}" y="${y + 2}" width="36" height="36" rx="4" fill="none" stroke="#ff7a66" stroke-width="2"/>`;
+      const d = s.g[i], cut = h && h.elim ? (h.elim.find(e => e[0] === i) || [0, 0])[1] : 0;
+      if (d) { const giv = z.p[i], bad = !giv && (o.strict ? d !== z.sol[i] : this.clash(z, s, i, d));
+        b += `<text class="${o.wave != null ? 'wave' : i === o.pop ? 'pop' : ''}" ${o.wave != null ? `style="animation-delay:${(r + c) * 45}ms"` : ''} x="${x + 20}" y="${y + (K ? 32 : 29)}" text-anchor="middle" font-size="${K ? 24 : 26}" font-weight="${giv ? 600 : 400}" fill="${bad ? T.bad : giv ? T.giv : T.usr}">${d}</text>`; }
+      else for (const k of Sudoku.digs(s.n[i] | cut)) { const q = cut >> k & 1; b += `<text x="${x + (K ? 11 : 8) + (k - 1) % 3 * (K ? 10 : 12)}" y="${y + (K ? 18 : 13) + ((k - 1) / 3 | 0) * (K ? 9 : 12)}" text-anchor="middle" font-size="${K ? 9.5 : 11}" font-weight="${q || k === sd ? 700 : 400}" fill="${q ? T.bad : k === sd ? T.usr : T.note}">${k}</text>`; }
+      if (cut) b += `<rect x="${x + 2}" y="${y + 2}" width="36" height="36" rx="4" fill="none" stroke="${T.bad}" stroke-width="2"/>`;
     }
     let l = '', L = ''; for (let k = 1; k < 9; k++) { const q = `M${k * C} 0V${W}M0 ${k * C}H${W}`; if (k % 3) l += q; else L += q; }
-    return svg(W, b + `<path d="${l}" stroke="#433b78" stroke-width="1"/><path d="${L}" stroke="#8f83cf" stroke-width="2.2"/>`);
+    b += `<path d="${l}" stroke="${T.line}" stroke-width="1"/><path d="${L}" stroke="${T.box}" stroke-width="2.2"/>`;
+    if (K) { let e = ''; const g = 3.2, same = (r, c, k) => r >= 0 && c >= 0 && r < 9 && c < 9 && K.ids[r * 9 + c] === k;
+      for (let i = 0; i < 81; i++) { const r = Sudoku.ROW(i), c = Sudoku.COL(i), k = K.ids[i], x = c * C, y = r * C, X = x + C, Y = y + C, u = same(r - 1, c, k), d = same(r + 1, c, k), a = same(r, c - 1, k), w = same(r, c + 1, k);
+        if (!u) e += `M${a ? x - (same(r - 1, c - 1, k) ? -g : 0) : x + g} ${y + g}H${w ? X + (same(r - 1, c + 1, k) ? g : 0) : X - g}`; if (!d) e += `M${a ? x + (same(r + 1, c - 1, k) ? g : 0) : x + g} ${Y - g}H${w ? X + (same(r + 1, c + 1, k) ? g : 0) : X - g}`;
+        if (!a) e += `M${x + g} ${u ? y - (same(r - 1, c - 1, k) ? g : 0) : y + g}V${d ? Y + (same(r + 1, c - 1, k) ? g : 0) : Y - g}`; if (!w) e += `M${X - g} ${u ? y - (same(r - 1, c + 1, k) ? g : 0) : y + g}V${d ? Y + (same(r + 1, c + 1, k) ? g : 0) : Y - g}`; }
+      b += `<path d="${e}" fill="none" stroke="${T.cage}" stroke-width="1.1" stroke-dasharray="3.2 2.4"/>`;
+      K.cells.forEach((cs, j) => { const i = cs[0], x = Sudoku.COL(i) * C, y = Sudoku.ROW(i) * C, sum = cs.reduce((a, q) => a + s.g[q], 0), full = cs.every(q => s.g[q]), bad = sum > K.sums[j] || full && sum !== K.sums[j], t = String(K.sums[j]), w = t.length * 6.2 + 1.5; const sf = sel != null && !h && (i === sel ? T.sel : rows.has(Sudoku.ROW(i)) || cols.has(Sudoku.COL(i)) ? T.rc : 0);
+        b += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w}" height="10.5" fill="${sf || T.bg}"/><text x="${x + 2.4}" y="${y + 10.6}" font-size="10.5" font-weight="600" fill="${bad ? T.bad : T.sum}">${t}</text>`; }); }
+    return svg(W, b);
   },
   hint(z, s) {
     const w = s.g.findIndex((d, i) => d && d !== z.sol[i]); if (w >= 0) return { bad: w, hi: [], name: 'יש טעות', text: `הספרה ${s.g[w]} בתא המסומן לא נכונה. כדאי למחוק אותה לפני שממשיכים.`, act: 'מחיקה', do: t => { t.g[w] = 0; } };
-    const c = Sudoku.cands(s.g).map((m, i) => m & ~s.x[i]), h = Sudoku.step(s.g, c); if (!h) return null;
-    return { ...h, act: h.place ? 'הצבת הספרה' : 'מחיקת האפשרויות', do: t => { if (h.place) GAMES.s.put(t, ...h.place); else for (const [i, m] of h.elim) { t.x[i] |= m; t.n[i] &= ~m; } } };
+    let h; if (z.K) { z.K.memo = {}; h = Killer.step(z.K, s.g.slice(), Killer.base(z.K, s.g).map((m, i) => m & ~s.x[i])); } else h = Sudoku.step(s.g, Sudoku.cands(s.g).map((m, i) => m & ~s.x[i])); if (!h) return null;
+    return { ...h, act: h.place ? 'הצבת הספרה' : 'מחיקת האפשרויות', do: t => { if (h.place) this.put(t, ...h.place, z); else for (const [i, m] of h.elim) { t.x[i] |= m; t.n[i] &= ~m; } } };
   },
-  put(s, i, d) { s.g[i] = d; s.n[i] = 0; for (const j of Sudoku.PEERS[i]) s.n[j] &= ~(1 << d); }
+  fill(z, s) { let c; if (z.K) { z.K.memo = {}; c = Killer.base(z.K, s.g); Killer.tidy(z.K, s.g, c); } else c = Sudoku.cands(s.g); s.n = c.map((m, i) => m & ~s.x[i]); },
+  put(s, i, d, z) { s.g[i] = d; s.n[i] = 0; for (const j of Sudoku.PEERS[i]) s.n[j] &= ~(1 << d); if (z && z.K) for (const j of z.K.cells[z.K.ids[i]]) if (j !== i) s.n[j] &= ~(1 << d); }
 };
+GAMES.k = { ...GAMES.s, name: 'סודוקו קילר', par: [420, 660, 960, 1260, 1680],
+  rules: ['כל חוקי הסודוקו חלים גם כאן.', 'בכל קבוצה מקווקוות, סכום הספרות שווה למספר הקטן שבפינה.', 'אותה ספרה לא חוזרת פעמיים באותה קבוצה.', 'טיפ: הסכום של כל שורה, טור או ריבוע הוא תמיד 45.', '"מילוי" רושם רק ספרות שמתאימות לצירופים האפשריים.'],
+  load(v) { const [a, b, c] = v.split('|'), K = Killer.load([...a].map(x => x.charCodeAt(0) - 48), b.split(',').map(Number)), p = Array(81).fill(0); K.cells.forEach((cs, j) => { if (cs.length === 1) p[cs[0]] = K.sums[j]; }); return { K, p, sol: [...c].map(Number) }; } };
 
 /* ---------- כתרים ---------- */
 const crown = (x, y, k, f, cl = '', st = '') => `<g transform="translate(${x} ${y}) scale(${k})"><path class="${cl}" style="${st}" fill="${f}" d="M-11 8L-13-6L-5.5 0L0-10L5.5 0L13-6L11 8Z M-11 10H11V13H-11Z"/></g>`;
