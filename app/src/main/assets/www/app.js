@@ -15,12 +15,12 @@ const MARK = {
 const IC = Object.fromEntries(Object.entries({
   back: '<path d="M9 5l7 7-7 7"/>', undo: '<path d="M8 5L4 9l4 4M4 9h9a6 6 0 010 12H9"/>', reset: '<path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/>', hint: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 117 0"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 113.4 2.3c-.6.3-.9.7-.9 1.4M12 16.6v.1"/>', gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', stat: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
-  ok: '<path d="M5 13l5 5L20 7"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', fill: '<path d="M5 5h.1M12 5h.1M19 5h.1M5 12h.1M12 12h.1M19 12h.1M5 19h.1M12 19h.1M19 19h.1" stroke-width="3.4"/>', pal: '<path d="M12 3a9 9 0 100 18c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a3 3 0 003-3c0-5.5-4-10-9-10z"/><path d="M7.5 12h.1M9.5 7.8h.1M14.5 7.8h.1" stroke-width="3"/>', fwd: '<path d="M15 5l-7 7 7 7"/>'
+  ok: '<path d="M5 13l5 5L20 7"/>', del: '<path d="M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', fill: '<path d="M5 5h.1M12 5h.1M19 5h.1M5 12h.1M12 12h.1M19 12h.1M5 19h.1M12 19h.1M19 19h.1" stroke-width="3.4"/>', pal: '<path d="M12 3a9 9 0 100 18c1.6 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a3 3 0 003-3c0-5.5-4-10-9-10z"/><path d="M7.5 12h.1M9.5 7.8h.1M14.5 7.8h.1" stroke-width="3"/>', fwd: '<path d="M15 5l-7 7 7 7"/>'
 }).map(([k, v]) => [k, `<svg class="ic" viewBox="0 0 24 24">${v}</svg>`]));
 
 /* ---- שמירה ---- */
-const S = { set: { snd: 1, vib: 1, auto: 1, strict: 0, clock: 1, all: 0, th: 'night', sth: 'night', tab: 0, bk: '' }, done: {}, cur: {}, skill: { s: 1, k: 1, t: 1, c: 0, l: 0, f: 1, b: 0, i: 0 }, seen: {} };
-try { const o = JSON.parse(localStorage.getItem('fivemind') || '{}'); for (const k in S) Object.assign(S[k], o[k]); } catch (e) { }
+const S = { set: { snd: 1, vib: 1, auto: 1, strict: 1, lim: 1, clock: 1, all: 0, th: 'night', sth: 'night', tab: 0, bk: '' }, done: {}, cur: {}, skill: { s: 1, k: 1, t: 1, c: 0, l: 0, f: 1, b: 0, i: 0 }, seen: {} };
+try { const o = JSON.parse(localStorage.getItem('fivemind') || '{}'); if (o.set && o.set.lim == null) o.set.strict = 1; for (const k in S) Object.assign(S[k], o[k]); } catch (e) { }
 const save = () => { try { localStorage.setItem('fivemind', JSON.stringify(S)); } catch (e) { } };
 
 function theme() { const t = APPTH[S.set.th] ? S.set.th : 'night'; document.documentElement.dataset.th = t; try { if (window.Android && Android.bar) Android.bar(APPTH[t][1], t === 'light'); } catch (e) { } }
@@ -108,7 +108,7 @@ const tiles = (id, list, cur) => `<div class="tiles" id="${id}">${list}</div>`;
 function wire(id, key, cb, root = app) { const m = () => root.querySelectorAll(`#${id} .tile`).forEach(e => e.classList.toggle('cur', e.dataset.k === S.set[key])); m(); on(`#${id} .tile`, e => { S.set[key] = e.dataset.k; save(); m(); fx.tap(); cb(); }, root); }
 const sudTiles = () => tiles('sth', Object.entries(SUDTH).map(([k, T]) => sudTile(k, T)).join(''));
 function settings() {
-  const rows = [['snd', 'צלילים', ''], ['vib', 'רטט', ''], ['clock', 'הצגת שעון', 'הזמן נמדד גם כשהשעון מוסתר'], ['all', 'סודוקו: הארת כל המופעים', 'מאיר שורה וטור של כל התאים עם אותה ספרה'], ['strict', 'סודוקו: סימון מיידי של טעות', 'כשכבוי, מסומנות רק ספרות כפולות'], ['auto', 'כתרים: נקודות אוטומטיות', 'סימון התאים שכתר חוסם']];
+  const rows = [['snd', 'צלילים', ''], ['vib', 'רטט', ''], ['clock', 'הצגת שעון', 'הזמן נמדד גם כשהשעון מוסתר'], ['all', 'סודוקו: הארת כל המופעים', 'מאיר שורה וטור של כל התאים עם אותה ספרה'], ['strict', 'סודוקו: סימון מיידי של טעות', 'כשכבוי, מסומנות רק ספרות כפולות'], ['lim', 'סודוקו: פסילה אחרי 3 טעויות', 'פועל רק כשסימון מיידי של טעות דלוק'], ['auto', 'כתרים: נקודות אוטומטיות', 'סימון התאים שכתר חוסם']];
   app.innerHTML = `<div class="page">${head('הגדרות')}<h2 style="margin-top:14px">צבעי האפליקציה</h2>${tiles('ath', Object.entries(APPTH).map(([k, t]) => thTile(k, t)).join(''))}<h2>צבעי לוח הסודוקו</h2>${sudTiles()}<h2>משחק</h2>${rows.map(([k, a, b]) => `<button class="row ${S.set[k] ? 'on' : ''}" data-sw="${k}" role="switch" aria-checked="${!!S.set[k]}"><div class="g"><b>${a}</b>${b ? `<small>${b}</small>` : ''}</div><span class="sw"></span></button>`).join('')}
   <h2>גיבוי</h2><p class="wnote" style="display:block">שומר לקובץ את כל הלוחות שנפתרו, הזמנים, המשחקים שבאמצע וההגדרות.${S.set.bk ? ` גיבוי אחרון: ${dlong(S.set.bk, { day: 'numeric', month: 'long' })}.` : ''}</p><div class="two2"><button class="cta" id="bk">גיבוי לקובץ</button><button class="cta two" id="rt">שחזור מקובץ</button></div>
   <p class="wnote" style="margin-top:24px">גרסה ${window.Android && Android.version ? Android.version() : 'לבדיקה'}</p></div>`;
@@ -121,27 +121,27 @@ window.onSaved = ok => { if (ok) { S.set.bk = today(); save(); if (stack[stack.l
 // שחזור ממזג: שום לוח שכבר נפתר בטלפון לא נמחק
 window.onRestore = txt => { let d; try { d = JSON.parse(txt); } catch (e) { } if (!d || d.app !== 'fivemind' || !d.data || typeof d.data.done !== 'object') return msg('אי אפשר לשחזר מהקובץ הזה', 'זה לא קובץ גיבוי של חמש דקות. שם הקובץ מתחיל ב-FiveMind ומסתיים ב-json.');
   const o = d.data; let n = 0; for (const k in o.done) { const r = o.done[k]; if (!/^[df]-/.test(k) || !r || typeof r.t !== 'number') continue; if (!S.done[k]) n++; if (!S.done[k] || r.t < S.done[k].t) S.done[k] = r; delete S.cur[k]; }
-  for (const k in o.cur || {}) if (!S.done[k] && !S.cur[k]) S.cur[k] = o.cur[k]; for (const g of ORDER) if (o.skill && o.skill[g] > S.skill[g]) S.skill[g] = o.skill[g]; Object.assign(S.seen, o.seen); Object.assign(S.set, o.set); save(); theme(); if (stack[stack.length - 1][0] === settings) settings();
+  for (const k in o.cur || {}) if (!S.done[k] && !S.cur[k]) S.cur[k] = o.cur[k]; for (const g of ORDER) if (o.skill && o.skill[g] > S.skill[g]) S.skill[g] = o.skill[g]; Object.assign(S.seen, o.seen); if (o.set && o.set.lim == null) delete o.set.strict; Object.assign(S.set, o.set); save(); theme(); if (stack[stack.length - 1][0] === settings) settings();
   msg('השחזור הושלם', `${n === 0 ? 'לא היו בקובץ לוחות חדשים' : n === 1 ? 'נוסף לוח אחד שנפתר' : `נוספו ${n} לוחות שנפתרו`}. מה שכבר היה בטלפון נשאר.`); };
 function rules(g, cb) { const e = sheet(`<h3>${GAMES[g].name}</h3><ul>${GAMES[g].rules.map(r => `<li>${r}</li>`).join('')}</ul><button class="cta">הבנתי</button>`, true, cb); $('.cta', e).onclick = back; }
 
 /* ---- משחק ---- */
 function stopPlay() { if (!P) return; clearInterval(P.iv); if (P.ro) P.ro.disconnect(); keep(); P = null; }
-function keep() { if (!P || P.won) return; if (P.touched) S.cur[P.p.key] = { s: P.s, t: P.t, h: P.h }; save(); }
+function keep() { if (!P || P.won) return; if (P.touched) S.cur[P.p.key] = { s: P.s, t: P.t, h: P.h, m: P.m }; save(); }
 function play(p) {
   const G = GAMES[p.g], z = puz(p), c = S.cur[p.key];
-  P = { p, G, z, s: c ? JSON.parse(JSON.stringify(c.s)) : G.fresh(z), t: c ? c.t : 0, h: c ? c.h : 0, touched: !!c, hist: [], sel: null, note: 0, hint: null };
+  P = { p, G, z, s: c ? JSON.parse(JSON.stringify(c.s)) : G.fresh(z), t: c ? c.t : 0, h: c ? c.h : 0, m: c && c.m || 0, touched: !!c, hist: [], sel: null, note: 0, hint: null };
   const sd = sud(p.g);
   app.innerHTML = `<div class="play"><div class="top"><button class="ib" data-back aria-label="חזרה">${IC.back}</button><div class="t"><b>${G.name}</b><small>${p.date ? (p.date === today() ? 'הלוח היומי' : dlong(p.date, { day: 'numeric', month: 'long' })) : 'לוח ' + (p.i + 1)}, ${G.levels[p.lv]}</small></div><div class="clock"></div>${sd ? `<button class="ib" id="pl" aria-label="צבעי הלוח">${IC.pal}</button>` : ''}<button class="ib" id="hp" aria-label="איך משחקים">${IC.help}</button></div>
   <div class="stage"><div class="board"></div></div><div class="under"></div>
   ${sd ? `<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-n="${d}"></button>`).join('')}</div>` : ''}
-  <div class="tools"><button id="un">${IC.undo}ביטול</button><button id="rs">${IC.reset}מחדש</button>${sd ? `<button id="nt">${IC.note}הערות</button><button id="fl">${IC.fill}מילוי</button>` : ''}<button id="hn">${IC.hint}רמז</button></div></div>`;
+  <div class="tools"><button id="un">${IC.undo}ביטול</button><button id="rs">${IC.reset}מחדש</button>${sd ? `<button id="er">${IC.del}מחיקה</button><button id="nt">${IC.note}הערות</button><button id="fl">${IC.fill}מילוי</button>` : ''}<button id="hn">${IC.hint}רמז</button></div></div>`;
   const st = $('.stage'), bd = $('.board'), fit = () => { const k = Math.max(100, Math.min(st.clientWidth, st.clientHeight)); bd.style.width = bd.style.height = k + 'px'; };
   P.ro = new ResizeObserver(fit); P.ro.observe(st); fit();
   on('[data-back]', back); $('#hp').onclick = () => rules(p.g);
   $('#un').onclick = undo; $('#hn').onclick = hint;
   $('#rs').onclick = () => { if (!P.hist.length && !P.touched || P.won) return; snap(); P.s = G.fresh(z); P.sel = null; changed(); fx.tap(); };
-  if (sd) { on('[data-n]', e => digit(+e.dataset.n)); $('#nt').onclick = () => { P.note ^= 1; fx.tap(); paint(); }; $('#fl').onclick = () => { if (P.won) return; snap(); G.fill(z, P.s); changed(); fx.tap(); }; $('#pl').onclick = () => { const e = sheet(`<h3>צבעי הלוח</h3>${sudTiles()}`); wire('sth', 'sth', () => paint(), e); }; }
+  if (sd) { on('[data-n]', e => digit(+e.dataset.n)); $('#er').onclick = erase; $('#nt').onclick = () => { P.note ^= 1; fx.tap(); paint(); }; $('#fl').onclick = () => { if (P.won) return; snap(); G.fill(z, P.s); changed(); fx.tap(); }; $('#pl').onclick = () => { const e = sheet(`<h3>צבעי הלוח</h3>${sudTiles()}`); wire('sth', 'sth', () => paint(), e); }; }
   if (G.bind) G.bind(bd); else input(bd); paint();
   P.iv = setInterval(() => { if (!P || P.won || document.hidden || layer.className === 'dim') return; P.t++; clock(); if (P.t % 5 === 0) keep(); }, 1000); clock();
   if (!S.seen[p.g]) { S.seen[p.g] = 1; save(); rules(p.g); }
@@ -153,18 +153,22 @@ function paint(x = {}) {
   const b = $('.board'); if (!P || !b) return; const o = { hint: P.hint, sel: P.sel, auto: S.set.auto, strict: S.set.strict, all: S.set.all, th: S.set.sth, ...x };
   b.innerHTML = P.G.draw(P.z, P.s, o); const u = $('.under'), s = P.s, z = P.z;
   if (P.G.under) u.textContent = P.G.under(z, s);
-  if (sud(P.p.g)) { u.textContent = P.note ? 'מצב הערות פעיל' : ''; $('#nt').classList.toggle('act', !!P.note); $('.pad').classList.toggle('nt', !!P.note); document.querySelectorAll('.pad button').forEach((e, i) => { const l = 9 - s.g.filter(d => d === i + 1).length; e.innerHTML = `${i + 1}<small>${l > 0 ? l : '&nbsp;'}</small>`; e.classList.toggle('z', l <= 0); }); }
+  if (sud(P.p.g)) { const lim = S.set.strict && S.set.lim; u.innerHTML = [lim ? `<span class="${P.m ? 'err' : ''}">טעויות: ${P.m} מתוך 3</span>` : '', P.note ? 'מצב הערות פעיל' : ''].filter(Boolean).join(', '); P.dn = P.G.boxes(z, s, S.set.strict); $('#nt').classList.toggle('act', !!P.note); $('.pad').classList.toggle('nt', !!P.note); document.querySelectorAll('.pad button').forEach((e, i) => { const l = 9 - s.g.filter(d => d === i + 1).length; e.innerHTML = `${i + 1}<small>${l > 0 ? l : '&nbsp;'}</small>`; e.classList.toggle('z', l <= 0); }); }
   if (P.p.g === 'c') u.textContent = `${s.m.filter(v => v === 2).length} מתוך ${z.n} כתרים`;
   if (P.p.g === 'b') bulbs();
   if (P.p.g === 'i') u.textContent = `${s.k === 1 ? 'מהלך אחד' : s.k + ' מהלכים'}, אפשר ב-${z.par}`;
 }
 function bulbs() { const z = P.z, g = Beam.trace(z.n, z.T, P.s.o).got; let a = 0, k = 0; z.T.forEach((t, i) => { if (t[0] === 'T') { a++; if (g[i] === +t[1]) k++; } }); $('.under').textContent = a === 1 ? (k ? 'הנורה דולקת' : 'נורה אחת להדליק') : `${k} מתוך ${a} נורות דולקות`; }
-function changed(x) { if (layer.innerHTML) close(); const w = P.G.solved(P.z, P.s); if (w) return win(); paint(x); keep(); }
+function changed(x = {}) { if (sud(P.p.g) && P.dn) { const n = P.G.boxes(P.z, P.s, S.set.strict).filter(b => !P.dn.includes(b)); if (n.length) { x = { ...x, flash: n }; tone(784, .06, .18, .08); tone(1175, .14, .25, .07); buzz(25); } } if (layer.innerHTML) close(); const w = P.G.solved(P.z, P.s); if (w) return win(); paint(x); keep(); }
 function digit(d) {
   const s = P.s, i = P.sel; if (P.won || i == null || P.z.p[i]) return; if (P.note) { if (s.g[i]) return; snap(); s.n[i] ^= 1 << d; fx.tap(); return changed(); }
   snap(); if (s.g[i] === d) { s.g[i] = 0; fx.tap(); return changed(); }
-  P.G.put(s, i, d, P.z); const bad = P.G.clash(P.z, s, i, d) || S.set.strict && P.z.sol[i] !== d; bad ? fx.no() : fx.put(); changed({ pop: i });
+  P.G.put(s, i, d, P.z); const bad = P.G.clash(P.z, s, i, d) || S.set.strict && P.z.sol[i] !== d; bad ? fx.no() : fx.put(); if (S.set.strict && P.z.sol[i] !== d) P.m++; changed({ pop: i }); if (S.set.strict && S.set.lim && P.m >= 3) lose();
 }
+function erase() { const s = P.s, i = P.sel; if (P.won || i == null || P.z.p[i] || !s.g[i] && !s.n[i]) return; snap(); s.g[i] = 0; s.n[i] = 0; fx.tap(); changed(); }
+// 3 טעויות: הלוח נפסל, ומה שנשמר ממנו נמחק. אפשר להתחיל אותו מההתחלה
+function lose() { const p = P.p; P.won = true; clearInterval(P.iv); delete S.cur[p.key]; save(); buzz(120); tone(220, .1, .3, .1, 'triangle'); tone(160, .35, .5, .1, 'triangle');
+  const me = P; setTimeout(() => { if (P !== me) return; const e = sheet(`<h3>3 טעויות, המשחק נפסל</h3><p>אפשר להתחיל את אותו לוח מההתחלה, עם שעון מאופס.</p><button class="cta" id="ag">התחלה מחדש</button><button class="cta two" id="hm">${p.date ? 'חזרה ללוחות' : 'חזרה לרמות'}</button>`, true, () => { stack.pop(); show(); }); $('#ag', e).onclick = () => { stack.pop(); go(play, p); }; $('#hm', e).onclick = back; }, 700); }
 function input(b) {
   const N = P.z.n || 9, cell = e => { const r = b.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N); return x < 0 || y < 0 || x >= N || y >= N ? -1 : y * N + x; };
   let d0 = -1, sx = 0, sy = 0, drag = 0, paintTo = 1, last = -1; const g = P.p.g;
@@ -198,7 +202,7 @@ function win(wait = 0) {
   save(); setTimeout(() => { if (P === me) { paint({ wave: 1 }); fx.win(); } }, wait);
   setTimeout(() => { if (P !== me) return; const n = p.date ? ORDER.find(g => !S.done[`d-${p.date}-${g}`]) : null, nx = p.date ? n && daily(n, p.date) : free(p.g, p.lv, nextFree(p.g, p.lv)), up = !p.date && rec(p.g) > p.lv;
     const st = p.date === today() ? streak() : 0;
-    const e = sheet(`<h3>${p.date && !n ? 'כל הלוחות של היום הזה נפתרו' : 'נפתר'}</h3><div class="res"><div><b>${mmss(P.t)}</b>${old && old.t <= P.t ? 'שיא: ' + mmss(old.t) : 'זמן'}</div>${p.g === 'i' || p.g === 't' ? `<div><b>${s.k}</b>${s.k <= z.par ? 'מהלכים, המינימום' : 'מהלכים, אפשר ב-' + z.par}</div>` : ''}<div><b>${P.h}</b>רמזים</div>${st ? `<div><b>${st}</b>${st === 1 ? 'יום ברצף' : 'ימים ברצף'}</div>` : ''}</div>
+    const e = sheet(`<h3>${p.date && !n ? 'כל הלוחות של היום הזה נפתרו' : 'נפתר'}</h3><div class="res"><div><b>${mmss(P.t)}</b>${old && old.t <= P.t ? 'שיא: ' + mmss(old.t) : 'זמן'}</div>${p.g === 'i' || p.g === 't' ? `<div><b>${s.k}</b>${s.k <= z.par ? 'מהלכים, המינימום' : 'מהלכים, אפשר ב-' + z.par}</div>` : ''}<div><b>${P.h}</b>רמזים</div>${sud(p.g) && S.set.strict ? `<div><b>${P.m}</b>טעויות</div>` : ''}${st ? `<div><b>${st}</b>${st === 1 ? 'יום ברצף' : 'ימים ברצף'}</div>` : ''}</div>
     ${nx ? `<button class="cta" id="nx">${p.date ? 'ללוח הבא: ' + GAMES[n].name : 'ללוח הבא'}</button>` : ''}${up ? `<button class="cta two" id="up">לעלות לרמה: ${G.levels[p.lv + 1]}</button>` : ''}<button class="cta two" id="hm">${p.date ? 'חזרה ללוחות' : 'חזרה לרמות'}</button>`, false, () => { stack.pop(); show(); });
     const rep = q => { stack.pop(); go(play, q); }; if (nx) $('#nx', e).onclick = () => rep(nx); if (up) $('#up', e).onclick = () => rep(free(p.g, p.lv + 1, nextFree(p.g, p.lv + 1))); $('#hm', e).onclick = back; }, wait + 950);
 }
