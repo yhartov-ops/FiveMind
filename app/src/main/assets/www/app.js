@@ -44,7 +44,7 @@ const cnt = (g, lv) => DATA.free[g][lv].reduce((n, _, k) => n + (S.done[`f-${g}-
 const dayDone = d => ORDER.filter(g => S.done[`d-${d}-${g}`]).length;
 const onTime = d => ORDER.some(g => { const r = S.done[`d-${d}-${g}`]; return r && r.d === d; });
 function streak() { let d = today(), n = 0; if (!onTime(d)) d = shift(d, -1); while (onTime(d)) { n++; d = shift(d, -1); } return n; }
-const rec = g => Math.min(4, Math.max(0, Math.floor(S.skill[g])));
+const rec = g => Math.min(GAMES[g].levels.length - 1, Math.max(0, Math.floor(S.skill[g])));
 const mmss = t => `${(t / 60) | 0}:${String((t | 0) % 60).padStart(2, '0')}`;
 const cache = {}; const puz = p => cache[p.key] || (cache[p.key] = GAMES[p.g].load(p.v));
 
@@ -80,9 +80,10 @@ function home() {
 function game(g) {
   const G = GAMES[g], r = rec(g);
   app.innerHTML = `<div class="page">${head(G.name, `<button class="ib" id="hp" aria-label="איך משחקים">${IC.help}</button>`)}
+  ${DEMO[g] ? `<button class="row" id="dm">${MARK[g]}<div class="g"><b>הדגמה צעד אחר צעד</b><small>לומדים לשחק על לוח קצר, בערך 2 דקות</small></div>${IC.fwd}</button>` : ''}
   ${G.levels.map((n, l) => { const c = cnt(g, l), i = nextFree(g, l), cur = S.cur[`f-${g}-${l}-${i}`]; return `<button class="row" data-l="${l}"><div class="g"><b>${n}</b><small class="${l === r ? 'rec' : ''}">${cur ? 'להמשיך את לוח ' + (i + 1) : l === r ? 'מתאים לך עכשיו' : c === 150 ? 'הכול נפתר' : 'לוח ' + (i + 1)}</small><div class="bar"><i style="width:${c / 1.5}%"></i></div></div><span class="n">${c}/150</span></button>`; }).join('')}
   <p class="wnote" style="margin-top:16px">ההמלצה משתנה לפי הזמן ומספר הרמזים בלוחות שפתרת.</p></div>`;
-  on('[data-back]', back); on('[data-l]', e => go(play, free(g, +e.dataset.l, nextFree(g, +e.dataset.l)))); $('#hp').onclick = () => rules(g);
+  on('[data-back]', back); on('[data-l]', e => go(play, free(g, +e.dataset.l, nextFree(g, +e.dataset.l)))); $('#hp').onclick = () => rules(g); if ($('#dm')) $('#dm').onclick = () => demo(g);
 }
 function cal(sel, ym = sel.slice(0, 7)) {
   const [y, m] = ym.split('-').map(Number), n = new Date(y, m, 0).getDate(), lead = new Date(y, m - 1, 1).getDay(), t = today(); let c = '';
@@ -123,16 +124,16 @@ window.onRestore = txt => { let d; try { d = JSON.parse(txt); } catch (e) { } if
   const o = d.data; let n = 0; for (const k in o.done) { const r = o.done[k]; if (!/^[df]-/.test(k) || !r || typeof r.t !== 'number') continue; if (!S.done[k]) n++; if (!S.done[k] || r.t < S.done[k].t) S.done[k] = r; delete S.cur[k]; }
   for (const k in o.cur || {}) if (!S.done[k] && !S.cur[k]) S.cur[k] = o.cur[k]; for (const g of ORDER) if (o.skill && o.skill[g] > S.skill[g]) S.skill[g] = o.skill[g]; Object.assign(S.seen, o.seen); if (o.set && o.set.lim == null) delete o.set.strict; Object.assign(S.set, o.set); save(); theme(); if (stack[stack.length - 1][0] === settings) settings();
   msg('השחזור הושלם', `${n === 0 ? 'לא היו בקובץ לוחות חדשים' : n === 1 ? 'נוסף לוח אחד שנפתר' : `נוספו ${n} לוחות שנפתרו`}. מה שכבר היה בטלפון נשאר.`); };
-function rules(g, cb) { const e = sheet(`<h3>${GAMES[g].name}</h3><ul>${GAMES[g].rules.map(r => `<li>${r}</li>`).join('')}</ul><button class="cta">הבנתי</button>`, true, cb); $('.cta', e).onclick = back; }
+function rules(g, cb) { const e = sheet(`<h3>${GAMES[g].name}</h3><ul>${GAMES[g].rules.map(r => `<li>${r}</li>`).join('')}</ul><button class="cta">הבנתי</button>${DEMO[g] && !(P && P.p.demo) ? '<button class="cta two" id="dm">הדגמה צעד אחר צעד</button>' : ''}`, true, cb); $('.cta', e).onclick = back; if ($('#dm', e)) $('#dm', e).onclick = () => { if (P) stack.pop(); demo(g); }; }
 
 /* ---- משחק ---- */
 function stopPlay() { if (!P) return; clearInterval(P.iv); if (P.ro) P.ro.disconnect(); keep(); P = null; }
-function keep() { if (!P || P.won) return; if (P.touched) S.cur[P.p.key] = { s: P.s, t: P.t, h: P.h, m: P.m }; save(); }
+function keep() { if (!P || P.won || P.p.demo) return; if (P.touched) S.cur[P.p.key] = { s: P.s, t: P.t, h: P.h, m: P.m }; save(); }
 function play(p) {
   const G = GAMES[p.g], z = puz(p), c = S.cur[p.key];
   P = { p, G, z, s: c ? JSON.parse(JSON.stringify(c.s)) : G.fresh(z), t: c ? c.t : 0, h: c ? c.h : 0, m: c && c.m || 0, touched: !!c, hist: [], sel: null, note: 0, hint: null };
   const sd = sud(p.g);
-  app.innerHTML = `<div class="play"><div class="top"><button class="ib" data-back aria-label="חזרה">${IC.back}</button><div class="t"><b>${G.name}</b><small>${p.date ? (p.date === today() ? 'הלוח היומי' : dlong(p.date, { day: 'numeric', month: 'long' })) : 'לוח ' + (p.i + 1)}, ${G.levels[p.lv]}</small></div><div class="clock"></div>${sd ? `<button class="ib" id="pl" aria-label="צבעי הלוח">${IC.pal}</button>` : ''}<button class="ib" id="hp" aria-label="איך משחקים">${IC.help}</button></div>
+  app.innerHTML = `<div class="play"><div class="top"><button class="ib" data-back aria-label="חזרה">${IC.back}</button><div class="t"><b>${G.name}</b><small>${p.date ? (p.date === today() ? 'הלוח היומי' : dlong(p.date, { day: 'numeric', month: 'long' })) : p.demo ? 'הדגמה' : 'לוח ' + (p.i + 1)}${p.demo ? '' : ', ' + G.levels[p.lv]}</small></div><div class="clock"></div>${sd ? `<button class="ib" id="pl" aria-label="צבעי הלוח">${IC.pal}</button>` : ''}<button class="ib" id="hp" aria-label="איך משחקים">${IC.help}</button></div>
   <div class="stage"><div class="board"></div></div><div class="under"></div>
   ${sd ? `<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button data-n="${d}"></button>`).join('')}</div>` : ''}
   <div class="tools"><button id="un">${IC.undo}ביטול</button><button id="rs">${IC.reset}מחדש</button>${sd ? `<button id="er">${IC.del}מחיקה</button><button id="nt">${IC.note}הערות</button><button id="fl">${IC.fill}מילוי</button>` : ''}<button id="hn">${IC.hint}רמז</button></div></div>`;
@@ -144,7 +145,9 @@ function play(p) {
   if (sd) { on('[data-n]', e => digit(+e.dataset.n)); $('#er').onclick = erase; $('#nt').onclick = () => { P.note ^= 1; fx.tap(); paint(); }; $('#fl').onclick = () => { if (P.won) return; snap(); G.fill(z, P.s); changed(); fx.tap(); }; $('#pl').onclick = () => { const e = sheet(`<h3>צבעי הלוח</h3>${sudTiles()}`); wire('sth', 'sth', () => paint(), e); }; }
   if (G.bind) G.bind(bd); else input(bd); paint();
   P.iv = setInterval(() => { if (!P || P.won || document.hidden || layer.className === 'dim') return; P.t++; clock(); if (P.t % 5 === 0) keep(); }, 1000); clock();
-  if (!S.seen[p.g]) { S.seen[p.g] = 1; save(); rules(p.g); }
+  if (p.demo) return guide(p.g);
+  if (DEMO[p.g] && !S.seen['d' + p.g]) { S.seen['d' + p.g] = S.seen[p.g] = 1; save(); rules(p.g); }
+  else if (!S.seen[p.g]) { S.seen[p.g] = 1; save(); rules(p.g); }
 }
 const clock = () => { const e = $('.clock'); if (e) e.textContent = S.set.clock ? mmss(P.t) : ''; };
 const snap = () => { P.hist.push(JSON.stringify(P.s)); if (P.hist.length > 300) P.hist.shift(); P.touched = true; };
@@ -153,7 +156,7 @@ function paint(x = {}) {
   const b = $('.board'); if (!P || !b) return; const o = { hint: P.hint, sel: P.sel, auto: S.set.auto, strict: S.set.strict, all: S.set.all, th: S.set.sth, ...x };
   b.innerHTML = P.G.draw(P.z, P.s, o); const u = $('.under'), s = P.s, z = P.z;
   if (P.G.under) u.textContent = P.G.under(z, s);
-  if (sud(P.p.g)) { const lim = S.set.strict && S.set.lim; u.innerHTML = [lim ? `<span class="${P.m ? 'err' : ''}">טעויות: ${P.m} מתוך 3</span>` : '', P.note ? 'מצב הערות פעיל' : ''].filter(Boolean).join(', '); P.dn = P.G.boxes(z, s, S.set.strict); $('#nt').classList.toggle('act', !!P.note); $('.pad').classList.toggle('nt', !!P.note); document.querySelectorAll('.pad button').forEach((e, i) => { const l = 9 - s.g.filter(d => d === i + 1).length; e.innerHTML = `${i + 1}<small>${l > 0 ? l : '&nbsp;'}</small>`; e.classList.toggle('z', l <= 0); }); }
+  if (sud(P.p.g)) { const lim = S.set.strict && S.set.lim && !P.p.demo; u.innerHTML = [lim ? `<span class="${P.m ? 'err' : ''}">טעויות: ${P.m} מתוך 3</span>` : '', P.note ? 'מצב הערות פעיל' : ''].filter(Boolean).join(', '); P.dn = P.G.boxes(z, s, S.set.strict); $('#nt').classList.toggle('act', !!P.note); $('.pad').classList.toggle('nt', !!P.note); document.querySelectorAll('.pad button').forEach((e, i) => { const l = 9 - s.g.filter(d => d === i + 1).length; e.innerHTML = `${i + 1}<small>${l > 0 ? l : '&nbsp;'}</small>`; e.classList.toggle('z', l <= 0); }); }
   if (P.p.g === 'c') u.textContent = `${s.m.filter(v => v === 2).length} מתוך ${z.n} כתרים`;
   if (P.p.g === 'b') bulbs();
   if (P.p.g === 'i') u.textContent = `${s.k === 1 ? 'מהלך אחד' : s.k + ' מהלכים'}, אפשר ב-${z.par}`;
@@ -163,7 +166,7 @@ function changed(x = {}) { if (sud(P.p.g) && P.dn) { const n = P.G.boxes(P.z, P.
 function digit(d) {
   const s = P.s, i = P.sel; if (P.won || i == null || P.z.p[i]) return; if (P.note) { if (s.g[i]) return; snap(); s.n[i] ^= 1 << d; fx.tap(); return changed(); }
   snap(); if (s.g[i] === d) { s.g[i] = 0; fx.tap(); return changed(); }
-  P.G.put(s, i, d, P.z); const bad = P.G.clash(P.z, s, i, d) || S.set.strict && P.z.sol[i] !== d; bad ? fx.no() : fx.put(); if (S.set.strict && P.z.sol[i] !== d) P.m++; changed({ pop: i }); if (S.set.strict && S.set.lim && P.m >= 3) lose();
+  P.G.put(s, i, d, P.z); const bad = P.G.clash(P.z, s, i, d) || S.set.strict && P.z.sol[i] !== d; bad ? fx.no() : fx.put(); if (S.set.strict && P.z.sol[i] !== d && !P.p.demo) P.m++; changed({ pop: i }); if (S.set.strict && S.set.lim && P.m >= 3) lose();
 }
 function erase() { const s = P.s, i = P.sel; if (P.won || i == null || P.z.p[i] || !s.g[i] && !s.n[i]) return; snap(); s.g[i] = 0; s.n[i] = 0; fx.tap(); changed(); }
 // 3 טעויות: הלוח נפסל, ומה שנשמר ממנו נמחק. אפשר להתחיל אותו מההתחלה
@@ -195,10 +198,11 @@ function hint() {
   $('#no', e).onclick = () => { close(); paint(); };
 }
 function win(wait = 0) {
+  if (P.p.demo) { const me = P, g = P.p.g; P.won = true; P.sel = null; paint({ wave: 1 }); fx.win(); setTimeout(() => { if (P !== me) return; const e = sheet('<h3>זהו, הבנת את הרעיון</h3><p>עכשיו אפשר להתחיל מהלוח הראשון ברמה הכי קלה. כפתור הרמז מסביר כל צעד גם שם.</p><button class="cta" id="d1">ללוח הראשון</button><button class="cta two" id="d2">חזרה</button>', false, () => { stack.pop(); show(); }); $('#d1', e).onclick = () => { stack.pop(); go(play, free(g, 0, nextFree(g, 0))); }; $('#d2', e).onclick = back; }, 1000); return; }
   const me = P, { p, G, s, z } = P; P.won = true; P.sel = null; clearTimeout(P.gl); const old = S.done[p.key], r = { t: P.t, h: P.h, d: today(), l: p.lv }; if (s.k != null) r.k = s.k; delete S.cur[p.key];
   if (!old || r.t < old.t) S.done[p.key] = old ? { ...r, d: old.d } : r;
   // התאמת הקושי: מתקדמים כשפותרים מהר ובלי רמזים, יורדים כשנתקעים
-  if (!old) { const q = P.t / G.par[p.lv], k = S.skill, was = k[p.g]; let v = was; if (p.lv >= rec(p.g) && P.h === 0) v += q < 1 ? .34 : q < 1.8 ? .15 : 0; if (p.lv <= rec(p.g) && (P.h > 3 || q > 3)) v -= .3; if (P.h === 0 && q < 1 && p.lv > was) v = Math.max(v, p.lv); k[p.g] = Math.min(4.5, Math.max(0, v)); }
+  if (!old) { const q = P.t / G.par[p.lv], k = S.skill, was = k[p.g]; let v = was; if (p.lv >= rec(p.g) && P.h === 0) v += q < 1 ? .34 : q < 1.8 ? .15 : 0; if (p.lv <= rec(p.g) && (P.h > 3 || q > 3)) v -= .3; if (P.h === 0 && q < 1 && p.lv > was) v = Math.max(v, p.lv); k[p.g] = Math.min(G.levels.length - .5, Math.max(0, v)); }
   save(); setTimeout(() => { if (P === me) { paint({ wave: 1 }); fx.win(); } }, wait);
   setTimeout(() => { if (P !== me) return; const n = p.date ? ORDER.find(g => !S.done[`d-${p.date}-${g}`]) : null, nx = p.date ? n && daily(n, p.date) : free(p.g, p.lv, nextFree(p.g, p.lv)), up = !p.date && rec(p.g) > p.lv;
     const st = p.date === today() ? streak() : 0;
@@ -207,4 +211,4 @@ function win(wait = 0) {
     const rep = q => { stack.pop(); go(play, q); }; if (nx) $('#nx', e).onclick = () => rep(nx); if (up) $('#up', e).onclick = () => rep(free(p.g, p.lv + 1, nextFree(p.g, p.lv + 1))); $('#hm', e).onclick = back; }, wait + 950);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); else if (!P && stack.length && stack[stack.length - 1][0] === home) home(); });
-theme(); go(home);
+

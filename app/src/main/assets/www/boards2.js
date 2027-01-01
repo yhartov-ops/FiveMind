@@ -5,7 +5,7 @@ const near = (b, e) => { const r = b.getBoundingClientRect(); return [(e.clientX
 /* ---------- חילוץ מפקק ---------- */
 const CARS = [['#e8413c', 'האדומה'], ['#4fa9e8', 'הכחולה'], ['#ecd05a', 'הצהובה'], ['#83cc68', 'הירוקה'], ['#f2954a', 'הכתומה'], ['#b374e0', 'הסגולה'], ['#38b7a4', 'הטורקיז'], ['#e592c4', 'הוורודה'], ['#dfe4ee', 'הלבנה'], ['#8c6a4f', 'החומה'], ['#5f6fd6', 'האינדיגו'], ['#93a0b5', 'האפורה'], ['#b9d44c', 'הליים'], ['#c4546e', 'הבורדו']];
 GAMES.t = {
-  name: 'חילוץ מפקק', levels: ['קל', 'בינוני', 'קשה', 'מומחה', 'אלוף'], par: [45, 110, 220, 360, 540], C: 57, M: 9,
+  name: 'חילוץ מפקק', levels: ['קל', 'בינוני', 'קשה', 'מומחה', 'אלוף', 'מאסטר', 'אגדה'], par: [45, 110, 220, 360, 540, 720, 960], C: 57, M: 9,
   rules: ['מוציאים את המכונית האדומה דרך היציאה מימין.', 'גוררים כל רכב קדימה או אחורה, לאורך הכיוון שלו בלבד.', 'אי אפשר לקפוץ מעל רכב אחר.', 'הזזה אחת נחשבת מהלך אחד, לכל מרחק.'],
   load(v) { const [a, k] = v.split('|'); return { cs: Traffic.parse(a), par: +k }; },
   fresh: z => ({ p: z.cs.map(c => c.a), k: 0, last: -1 }), solved: (z, s) => s.p[0] === 4,
@@ -61,12 +61,12 @@ GAMES.l = {
 };
 
 /* ---------- חיבור צבעים ---------- */
-const PIPE = [['#ff5470', 'האדום'], ['#4f9dff', 'הכחול'], ['#ffd84d', 'הצהוב'], ['#4be58a', 'הירוק'], ['#ff9640', 'הכתום'], ['#b06cf0', 'הסגול'], ['#4fe8f0', 'התכלת'], ['#ffa6dc', 'הוורוד'], ['#e8ecf7', 'הלבן'], ['#a8714a', 'החום']];
+const PIPE = [['#ff5470', 'האדום'], ['#4f9dff', 'הכחול'], ['#ffd84d', 'הצהוב'], ['#4be58a', 'הירוק'], ['#ff9640', 'הכתום'], ['#b06cf0', 'הסגול'], ['#4fe8f0', 'התכלת'], ['#ffa6dc', 'הוורוד'], ['#e8ecf7', 'הלבן'], ['#a8714a', 'החום'], ['#2c8f86', 'הטורקיז'], ['#a3ad2e', 'הזית']];
 GAMES.f = {
-  name: 'חיבור צבעים', levels: ['5×5', '6×6', '7×7', '8×8', '9×9'], par: [30, 60, 120, 210, 330],
+  name: 'חיבור צבעים', levels: ['5×5', '6×6', '7×7', '8×8', '9×9', '10×10', '11×11'], par: [30, 60, 120, 210, 330, 480, 660],
   rules: ['גוררים קו בין כל שתי נקודות באותו צבע.', 'קווים לא מצטלבים.', 'בסוף כל משבצת בלוח מלאה.', 'גרירה על קו אחר חותכת אותו. הקשה על נקודה מוחקת את הקו שלה.'],
-  load(v) { const [a, q] = v.split('|'), n = Math.sqrt(a.length), t = [...a].map(x => x === '.' ? -1 : +x), k = Math.max(...t) + 1, e = [...Array(k)].map((_, c) => t.flatMap((x, i) => x === c ? [i] : []));
-    const sol = e.map(([a0, b0], c) => { const p = [a0]; while (p[p.length - 1] !== b0) { const x = p[p.length - 1], y = [x - n, x + n, x % n ? x - 1 : -1, x % n < n - 1 ? x + 1 : -1].find(j => j >= 0 && +q[j] === c && !p.includes(j)); p.push(y); } return p; }); return { n, t, k, e, q: [...q].map(Number), sol }; },
+  load(v) { const [a, q] = v.split('|'), n = Math.sqrt(a.length), t = [...a].map(x => x === '.' ? -1 : parseInt(x, 36)), k = Math.max(...t) + 1, e = [...Array(k)].map((_, c) => t.flatMap((x, i) => x === c ? [i] : []));
+    const sol = e.map(([a0, b0], c) => { const p = [a0]; while (p[p.length - 1] !== b0) { const x = p[p.length - 1], y = [x - n, x + n, x % n ? x - 1 : -1, x % n < n - 1 ? x + 1 : -1].find(j => j >= 0 && parseInt(q[j], 36) === c && !p.includes(j)); p.push(y); } return p; }); return { n, t, k, e, q: [...q].map(x => parseInt(x, 36)), sol }; },
   fresh: z => ({ p: z.e.map(() => []) }), full: (z, s, c) => s.p[c].length > 1 && z.t[s.p[c][s.p[c].length - 1]] === c,
   solved(z, s) { return s.p.every((_, c) => this.full(z, s, c)) && s.p.reduce((a, p) => a + p.length, 0) === z.n * z.n; },
   under(z, s) { const k = s.p.filter((_, c) => this.full(z, s, c)).length, m = s.p.reduce((a, p) => a + p.length, 0); return k === z.k && m < z.n * z.n ? 'הכול מחובר, אבל נשארו משבצות ריקות' : `${k} מתוך ${z.k} זוגות, ${Math.round(m / z.n / z.n * 100)}% מהלוח`; },

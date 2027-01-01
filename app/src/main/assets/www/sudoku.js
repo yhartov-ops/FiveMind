@@ -84,13 +84,21 @@ const Sudoku = (() => {
           const e = elim([...Array(81).keys()].filter(i => i !== p && SEES[a][i] && SEES[b][i]), z);
           if (e.length) return { lv: 5, name: 'כנף XY', elim: e, hi: [p, a, b], text: `שלושת התאים המסומנים קשורים זה לזה: מה שלא יהיה בתא שמחבר ביניהם, באחד משני האחרים תהיה ${low(z)}. לכן אפשר למחוק ${low(z)} מכל תא שרואה את שניהם.` }; } }
     };
-    return naked(2, 3, 'זוג גלוי') || hidden(2, 4, 'זוג חבוי') || naked(3, 4, 'שלישייה גלויה') || hidden(3, 4, 'שלישייה חבויה') || fish(2, 5, 'X-Wing') || xy() || fish(3, 5, 'Swordfish') || null;
+    return naked(2, 3, 'זוג גלוי') || hidden(2, 4, 'זוג חבוי') || naked(3, 4, 'שלישייה גלויה') || hidden(3, 4, 'שלישייה חבויה') || fish(2, 5, 'X-Wing') || xy() || fish(3, 5, 'Swordfish') || force(g, c);
   }
+  // הנחה וסתירה: השרשרת הקצרה ביותר שפוסלת אפשרות
+  function force(g, c) { let best = null;
+    for (let i = 0; i < 81; i++) if (c[i]) for (const d of digs(c[i])) { const q = c.slice(), h = g.slice(); let x = [i, d], n = 0, bad = '';
+      while (x && (!best || n < best.n)) { const [j, e] = x; x = null; h[j] = e; q[j] = 0; n++; for (const k of PEERS[j]) q[k] &= ~(1 << e);
+        for (let k = 0; k < 81 && !bad; k++) if (!h[k]) { if (!q[k]) bad = [[k], `לתא בשורה ${ROW(k) + 1}, טור ${COL(k) + 1} לא נשארת אף ספרה`]; else if (!x && !(q[k] & q[k] - 1)) x = [k, low(q[k])]; }
+        for (let u = 0; u < 27 && !bad; u++) { let one = 0, two = 0, has = 0; for (const k of UNITS[u]) { if (h[k]) has |= 1 << h[k]; else { two |= one & q[k]; one |= q[k]; } } const miss = 1022 & ~has & ~one; if (miss) bad = [UNITS[u], `ב${uname(u)} לא נשאר מקום לספרה ${low(miss)}`]; else if (!x) { const m = one & ~two & ~has; if (m) { const e2 = low(m); x = [UNITS[u].find(k => !h[k] && q[k] >> e2 & 1), e2]; } } }
+        if (bad) { if (!best || n < best.n) best = { n, i, d, bad }; break; } } }
+    return best && { lv: best.n <= 7 ? 6 : 7, name: 'הנחה וסתירה', elim: [[best.i, 1 << best.d]], hi: best.bad[0], text: `נניח שבתא עם המסגרת יש ${best.d}. אחרי ${best.n === 1 ? 'צעד אחד' : best.n + ' צעדים'} שנובעים מזה, ${best.bad[1]}. זו סתירה, ולכן אין שם ${best.d}.` }; }
   function apply(g, c, s) {
     if (s.place) { const [i, d] = s.place; g[i] = d; c[i] = 0; for (const j of PEERS[i]) c[j] &= ~(1 << d); }
     else for (const [i, m] of s.elim) c[i] &= ~m;
   }
-  function grade(p) { const g = p.slice(), c = cands(g); let lv = 0, hard = 0; while (g.includes(0)) { const s = step(g, c); if (!s) return null; lv = Math.max(lv, s.lv); if (s.lv >= 3) hard++; apply(g, c, s); } return { lv, hard }; }
+  function grade(p) { const g = p.slice(), c = cands(g); let lv = 0, hard = 0, fc = 0; while (g.includes(0)) { const s = step(g, c); if (!s) return null; lv = Math.max(lv, s.lv); if (s.lv >= 3) hard++; if (s.lv >= 6) fc++; apply(g, c, s); } return { lv, hard, fc }; }
   return { UNITS, PEERS, ROW, COL, BOX, cands, solve, step, apply, grade, digs, bits };
 })();
 if (typeof module !== 'undefined') module.exports = Sudoku;

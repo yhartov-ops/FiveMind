@@ -24,7 +24,7 @@ const Loop = (() => {
     return null; }
   // הצעד הפשוט הבא, עם הסבר
   function step(n, cl, s, maxLv = 5) { const G = geo(n), un = a => a.filter(e => !s[e]);
-    for (let i = 0; i < cl.length; i++) { const r = cellRule(G, cl, s, i); if (r > 0) return { lv: 1, set: un(G.cell[i]), v: r, hi: [i], text: r === 2 ? (cl[i] ? `סביב ה-${cl[i]} המסומן כבר יש מספיק קווים, ולכן בשאר הצלעות אין קו.` : 'סביב 0 אין אף קו.') : `סביב ה-${cl[i]} המסומן נשארו בדיוק מספיק צלעות, ולכן בכולן יש קו.` }; }
+    for (let i = 0; i < cl.length; i++) { const r = cellRule(G, cl, s, i); if (r > 0) return { lv: 1, set: un(G.cell[i]), v: r, hi: [i], text: r === 2 ? (cl[i] ? `סביב ה-${cl[i]} המסומן כבר יש מספיק קווים, ולכן בשאר הצלעות אין קו.` : 'סביב 0 אין אף קו.') : `סביב ה-${cl[i]} המסומן נשארו בדיוק מספיק צלעות בלי X, ולכן בכולן יש קו.` }; }
     for (let v = 0; v < G.vert.length; v++) { const r = vertRule(G, s, v); if (r > 0) { const k = G.vert[v].filter(e => s[e] === 1).length; return { lv: 1.5, set: un(G.vert[v]), v: r, hi: [], vx: v, text: k === 2 ? 'הקו כבר עובר דרך הנקודה המסומנת, ולכן אין ממנה קווים נוספים.' : k === 1 ? 'הקו מגיע לנקודה המסומנת, ויש לו רק דרך אחת להמשיך.' : 'לנקודה המסומנת נשארה רק צלע אחת. קו שייכנס לשם לא יוכל לצאת, ולכן אין שם קו.' }; } }
     for (let e = 0; e < G.E; e++) if (!s[e]) { const c = closes(G, cl, s, e); if (c === 1) return { lv: 2, set: [e], v: 2, hi: [], text: 'קו כאן היה סוגר לולאה קטנה לפני שכל המספרים הסתדרו. לכן אין כאן קו.' }; if (c === 2) return { lv: 2, set: [e], v: 1, hi: [], text: 'הקו הזה סוגר את הלולאה, וכל המספרים מסתדרים.' }; }
     let best = null; const caps = maxLv <= 3 ? [4] : maxLv <= 4 ? [4, 10] : [4, 10, 1e9];

@@ -1,11 +1,11 @@
 // ציור ואינטראקציה של ארבעת הלוחות. לכל משחק: load, fresh, draw, solved, hint
 const GAMES = {};
-const JEWEL = ['#ea5a78', '#f2954a', '#ecd05a', '#83cc68', '#38b7a4', '#4fa9e8', '#7d86f0', '#b374e0', '#e592c4', '#a7b0c6'];
+const JEWEL = ['#ea5a78', '#f2954a', '#ecd05a', '#83cc68', '#38b7a4', '#4fa9e8', '#7d86f0', '#b374e0', '#e592c4', '#a7b0c6', '#a5714d', '#c9f0b0'];
 const svg = (w, body, extra = '') => `<svg viewBox="0 0 ${w} ${w}" ${extra}>${body}</svg>`;
 
 /* ---------- סודוקו (משמש גם את קילר, כשיש z.K) ---------- */
 GAMES.s = {
-  name: 'סודוקו', levels: ['קל', 'בינוני', 'קשה', 'מומחה', 'אלוף'], par: [300, 480, 780, 1080, 1500],
+  name: 'סודוקו', levels: ['קל', 'בינוני', 'קשה', 'מומחה', 'אלוף', 'מאסטר', 'אגדה'], par: [300, 480, 780, 1080, 1500, 1800, 2400],
   rules: ['בכל שורה, טור וריבוע של 3×3 מופיעות הספרות 1 עד 9, כל אחת פעם אחת.', 'מקישים על תא ואז על ספרה. הקשה נוספת על אותה ספרה מוחקת.', '"הערות" רושם ספרות קטנות בתא. "מילוי" רושם את כל האפשרויות בכל התאים.', 'המספר הקטן מתחת לכל ספרה הוא כמה ממנה עוד חסרות.', 'ספרה שגויה מסומנת מיד באדום. אחרי 3 טעויות המשחק נפסל ומתחילים מחדש. אפשר לשנות את זה בהגדרות.', 'ריבוע שהושלם מסומן בירוק.', 'סמל הפלטה למעלה מחליף את צבעי הלוח.'],
   load(v) { const p = [...v].map(Number); let q; return { p, get sol() { return q || (q = Sudoku.solve(p, 1).sol); } }; },
   fresh: z => ({ g: z.p.slice(), n: Array(81).fill(0), x: Array(81).fill(0) }),
@@ -48,16 +48,16 @@ GAMES.s = {
   fill(z, s) { let c; if (z.K) { z.K.memo = {}; c = Killer.base(z.K, s.g); Killer.tidy(z.K, s.g, c); } else c = Sudoku.cands(s.g); s.n = c.map((m, i) => m & ~s.x[i]); },
   put(s, i, d, z) { s.g[i] = d; s.n[i] = 0; for (const j of Sudoku.PEERS[i]) s.n[j] &= ~(1 << d); if (z && z.K) for (const j of z.K.cells[z.K.ids[i]]) if (j !== i) s.n[j] &= ~(1 << d); }
 };
-GAMES.k = { ...GAMES.s, name: 'סודוקו קילר', par: [420, 660, 960, 1260, 1680],
+GAMES.k = { ...GAMES.s, name: 'סודוקו קילר', levels: GAMES.s.levels.slice(0, 5), par: [420, 660, 960, 1260, 1680],
   rules: ['כל חוקי הסודוקו חלים גם כאן.', 'בכל קבוצה מקווקוות, סכום הספרות שווה למספר הקטן שבפינה.', 'אותה ספרה לא חוזרת פעמיים באותה קבוצה.', 'טיפ: הסכום של כל שורה, טור או ריבוע הוא תמיד 45.', '"מילוי" רושם רק ספרות שמתאימות לצירופים האפשריים.', 'ספרה שגויה מסומנת מיד באדום, ואחרי 3 טעויות המשחק נפסל. אפשר לשנות את זה בהגדרות.'],
   load(v) { const [a, b, c] = v.split('|'), K = Killer.load([...a].map(x => x.charCodeAt(0) - 48), b.split(',').map(Number)), p = Array(81).fill(0); K.cells.forEach((cs, j) => { if (cs.length === 1) p[cs[0]] = K.sums[j]; }); return { K, p, sol: [...c].map(Number) }; } };
 
 /* ---------- כתרים ---------- */
 const crown = (x, y, k, f, cl = '', st = '') => `<g transform="translate(${x} ${y}) scale(${k})"><path class="${cl}" style="${st}" fill="${f}" d="M-11 8L-13-6L-5.5 0L0-10L5.5 0L13-6L11 8Z M-11 10H11V13H-11Z"/></g>`;
 GAMES.c = {
-  name: 'כתרים', levels: ['6×6', '7×7', '8×8', '9×9', '10×10'], par: [60, 130, 240, 400, 600],
+  name: 'כתרים', levels: ['6×6', '7×7', '8×8', '9×9', '10×10', '11×11', '12×12'], par: [60, 130, 240, 400, 600, 900, 1200],
   rules: ['בכל שורה, בכל טור ובכל אזור צבע יש בדיוק כתר אחד.', 'כתרים לא נוגעים זה בזה, גם לא באלכסון.', 'הקשה ראשונה מסמנת נקודה, כלומר "אין כאן כתר". הקשה שנייה מציבה כתר, ושלישית מנקה.', 'אפשר לגרור אצבע כדי לסמן הרבה נקודות בבת אחת.'],
-  load(v) { const reg = [...v].map(Number), n = Math.sqrt(reg.length); return { n, reg, B: Crowns.mk(n, reg), sol: Crowns.solve(n, reg, 1)[0] }; },
+  load(v) { const reg = [...v].map(x => parseInt(x, 36)), n = Math.sqrt(reg.length); return { n, reg, B: Crowns.mk(n, reg), sol: Crowns.solve(n, reg, 1)[0] }; },
   fresh: z => ({ m: Array(z.n * z.n).fill(0) }),
   solved: (z, s) => z.sol.every(i => s.m[i] === 2) && s.m.filter(x => x === 2).length === z.n,
   draw(z, s, o = {}) {
@@ -125,7 +125,7 @@ GAMES.b = {
 /* ---------- קרח ---------- */
 const stone = (C, main) => `<ellipse cy="${C * .05}" rx="${C * .4}" ry="${C * .39}" fill="#2c5570" opacity=".35"/><circle r="${C * .39}" fill="${main ? '#8d98a8' : '#6d7a8c'}"/><circle r="${C * .39}" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/><circle r="${C * .27}" fill="${main ? '#e8413c' : '#28507a'}"/><path d="M${-C * .15} 0H${C * .13}" stroke="${main ? '#ffd9d2' : '#a9cbe8'}" stroke-width="${C * .12}" stroke-linecap="round"/>`;
 GAMES.i = {
-  name: 'קרח', levels: ['3–4 מהלכים', '5–6 מהלכים', '7–8 מהלכים', '9–11 מהלכים', '12+ מהלכים'], par: [40, 90, 180, 300, 480],
+  name: 'קרח', levels: ['3–4 מהלכים', '5–6 מהלכים', '7–8 מהלכים', '9–11 מהלכים', '12–17 מהלכים', '18–21 מהלכים', '22+ מהלכים'], par: [40, 90, 180, 300, 480, 720, 960],
   rules: ['מביאים את האבן האדומה למרכז המטרה.', 'מחליקים אבן באצבע לאחד מארבעת הכיוונים. היא נעצרת רק כשהיא פוגעת בקיר, בגוש שלג או באבן אחרת.', 'האבן האדומה צריכה לעצור על המטרה. לעבור מעליה לא מספיק.', 'האבנים הכחולות משמשות כמעצורים, וגם אותן מותר להזיז.'],
   load(v) { const [w, p, g, k] = v.split('|'); return { w, n: Math.sqrt(w.length), p: p.split(',').map(Number), goal: +g, par: +k }; },
   fresh: z => ({ p: z.p.slice(), k: 0 }),
