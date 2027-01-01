@@ -59,26 +59,29 @@ GAMES.c = {
   rules: ['בכל שורה, בכל טור ובכל אזור צבע יש בדיוק כתר אחד.', 'כתרים לא נוגעים זה בזה, גם לא באלכסון.', 'הקשה ראשונה מסמנת נקודה, כלומר "אין כאן כתר". הקשה שנייה מציבה כתר, ושלישית מנקה.', 'אפשר לגרור אצבע כדי לסמן הרבה נקודות בבת אחת.'],
   load(v) { const reg = [...v].map(x => parseInt(x, 36)), n = Math.sqrt(reg.length); return { n, reg, B: Crowns.mk(n, reg), sol: Crowns.solve(n, reg, 1)[0] }; },
   fresh: z => ({ m: Array(z.n * z.n).fill(0) }),
-  solved: (z, s) => z.sol.every(i => s.m[i] === 2) && s.m.filter(x => x === 2).length === z.n,
+  solved: (z, s) => z.sol.every(i => s.m[i] === 2) && s.m.filter(x => x === 2).length === z.sol.length,
+  dots(z, cr) { const d = new Uint8Array(z.n * z.n); cr.forEach(i => z.B.A[i].forEach(j => { d[j] = 1; })); return d; },
+  clash: (z, cr) => new Set(cr.filter(i => cr.some(j => j !== i && z.B.A[i].has(j)))),
+  logic(z, s, cr, dt) { return Crowns.step(z.B, s.m.map((v, i) => v === 0 && !dt[i] ? 1 : 0), cr); },
   draw(z, s, o = {}) {
-    const n = z.n, C = 360 / n, h = o.hint, cr = []; s.m.forEach((v, i) => { if (v === 2) cr.push(i); }); let b = '', e = '';
+    const n = z.n, C = 360 / n, h = o.hint, cr = []; s.m.forEach((v, i) => { if (v === 2) cr.push(i); }); let b = '', e = ''; const dt = o.auto ? this.dots(z, cr) : [], cl = this.clash(z, cr);
     for (let i = 0; i < n * n; i++) { const r = i / n | 0, c = i % n, x = c * C, y = r * C, v = s.m[i], g = z.reg[i];
-      const dim = h && !h.hi.includes(i) && !(h.elim || []).includes(i) && h.place !== i;
+      const dim = h && !h.hi.includes(i) && !(h.elim || []).includes(i) && !(h.places || []).includes(i);
       b += `<rect x="${x}" y="${y}" width="${C + .5}" height="${C + .5}" fill="${JEWEL[g]}" ${dim ? 'opacity=".42"' : ''}/>`;
       if (c && z.reg[i - 1] !== g) e += `M${x} ${y}v${C}`; if (r && z.reg[i - n] !== g) e += `M${x} ${y}h${C}`;
-      if (v === 1 || !v && o.auto && cr.some(j => z.B.A[j].has(i))) b += `<circle cx="${x + C / 2}" cy="${y + C / 2}" r="${C * .085}" fill="#1b1738" opacity=".62"/>`;
-      if (v === 2) { const bad = cr.some(j => j !== i && z.B.A[i].has(j)) || h && h.bad === i; if (bad) b += `<rect x="${x + 2}" y="${y + 2}" width="${C - 4}" height="${C - 4}" rx="4" fill="#c4182f"/>`;
+      if (v === 1 || !v && dt[i]) b += `<circle cx="${x + C / 2}" cy="${y + C / 2}" r="${C * .085}" fill="#1b1738" opacity=".62"/>`;
+      if (v === 2) { const bad = cl.has(i) || h && h.bad === i; if (bad) b += `<rect x="${x + 2}" y="${y + 2}" width="${C - 4}" height="${C - 4}" rx="4" fill="#c4182f"/>`;
         b += crown(x + C / 2, y + C / 2, C / 40, bad ? '#fff' : '#1b1738', o.wave != null ? 'wave' : i === o.pop ? 'pop' : '', o.wave != null ? `animation-delay:${r * 90}ms` : ''); }
       if (h && ((h.elim || []).includes(i) || h.bad === i)) b += `<path d="M${x + C * .3} ${y + C * .3}l${C * .4} ${C * .4}m0 ${-C * .4}l${-C * .4} ${C * .4}" stroke="#b00020" stroke-width="4" stroke-linecap="round"/>`;
-      if (h && h.place === i) b += `<circle class="pulse" cx="${x + C / 2}" cy="${y + C / 2}" r="${C * .36}" fill="none" stroke="#1b1738" stroke-width="4"/>`; }
+      if (h && h.places && h.places.includes(i)) b += `<circle class="pulse" cx="${x + C / 2}" cy="${y + C / 2}" r="${C * .36}" fill="none" stroke="#1b1738" stroke-width="4"/>`; }
     let l = ''; for (let k = 1; k < n; k++) l += `M${k * C} 0V360M0 ${k * C}H360`;
     return svg(360, `<defs><clipPath id="cp"><rect width="360" height="360" rx="8"/></clipPath></defs><g clip-path="url(#cp)"><rect width="360" height="360" fill="#1b1738"/>${b}<path d="${l}" stroke="#1b1738" stroke-opacity=".25"/><path d="${e}" stroke="#1b1738" stroke-width="3.4" stroke-linecap="square"/></g>`);
   },
   hint(z, s) {
     const wc = s.m.findIndex((v, i) => v === 2 && !z.sol.includes(i)); if (wc >= 0) return { bad: wc, hi: [wc], text: 'הכתר המסומן לא נמצא במקום הנכון.', act: 'הסרת הכתר', do: t => { t.m[wc] = 0; } };
     const wx = s.m.findIndex((v, i) => v === 1 && z.sol.includes(i)); if (wx >= 0) return { bad: wx, hi: [wx], text: 'סימנת כאן שאין כתר, אבל התא הזה עדיין אפשרי.', act: 'מחיקת הנקודה', do: t => { t.m[wx] = 0; } };
-    const cr = []; s.m.forEach((v, i) => { if (v === 2) cr.push(i); }); const poss = s.m.map((v, i) => v === 0 && !cr.some(j => z.B.A[j].has(i)) ? 1 : 0), h = Crowns.step(z.B, poss, cr); if (!h) return null;
-    return { ...h, act: h.elim ? 'סימון נקודות' : 'הצבת הכתר', do: t => { if (h.elim) h.elim.forEach(i => t.m[i] = 1); else t.m[h.place] = 2; } };
+    const cr = []; s.m.forEach((v, i) => { if (v === 2) cr.push(i); }); const h = this.logic(z, s, cr, this.dots(z, cr)); if (!h) return null; const pl = h.place == null ? [] : [].concat(h.place); h.place = pl.length ? pl[0] : undefined;
+    return { ...h, places: pl, act: h.elim ? 'סימון נקודות' : pl.length > 1 ? 'הצבת הכתרים' : 'הצבת הכתר', do: t => { if (h.elim) h.elim.forEach(i => t.m[i] = 1); else pl.forEach(i => { t.m[i] = 2; }); } };
   }
 };
 
